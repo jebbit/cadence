@@ -1,0 +1,5 @@
+[
+  { "thread_url": "https://example.slack.com/archives/C01/p1", "channel": "#design-review", "snippet": "Can you take another pass on the empty-state mocks?", "sender": "Maya Lin", "age_hours": 18 },
+  { "thread_url": "https://example.slack.com/archives/C02/p2", "channel": "#vwam-eng", "snippet": "I think we should discuss the retry policy on the ingest worker.", "sender": "Sam Patel", "age_hours": 3 },
+  { "thread_url": "https://example.slack.com/archives/C03/p3", "channel": "#general", "snippet": "Friendly nudge — RSVPs for Builders Day still open.", "sender": "Matt", "age_hours": 50 }
+]
