@@ -1,0 +1,11 @@
+{
+  "name": "@cadence/skill",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cadence Claude skill bundle (slash commands + global CLAUDE.md snippet).",
+  "scripts": {
+    "build": "echo '@cadence/skill is markdown + shell; nothing to build'",
+    "test": "echo '@cadence/skill has no tests'",
+    "typecheck": "echo '@cadence/skill has no TypeScript'"
+  }
+}

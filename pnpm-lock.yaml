@@ -51,6 +51,8 @@ importers:
         specifier: ^2.0.0
         version: 2.1.9(@types/node@20.19.41)
 
+  packages/skill: {}
+
 packages:
 
   '@drizzle-team/brocli@0.10.2':
