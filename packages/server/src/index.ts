@@ -19,12 +19,12 @@ const SINGLE_USER_NAME = 'me';
  * `domain/ids.ts`. For now, a fixed id keeps the server bootable without
  * any other dependencies.
  */
-async function bootstrapUser(): Promise<string> {
+function bootstrapUser(): string {
   const db = openDb(config.dbPath);
-  const existing = await db.select().from(users).where(eq(users.name, SINGLE_USER_NAME)).get();
+  const existing = db.select().from(users).where(eq(users.name, SINGLE_USER_NAME)).get();
   if (existing) return existing.id;
   const id = '01CADENCE0BOOTSTRAP0USER000';
-  await db.insert(users).values({ id, name: SINGLE_USER_NAME, timezone: config.tz });
+  db.insert(users).values({ id, name: SINGLE_USER_NAME, timezone: config.tz }).run();
   return id;
 }
 
@@ -32,7 +32,7 @@ async function main() {
   mkdirSync(dirname(config.dbPath), { recursive: true });
   runMigrations(config.dbPath);
 
-  const userId = await bootstrapUser();
+  const userId = bootstrapUser();
   const db = openDb(config.dbPath);
 
   const server = new McpServer(
