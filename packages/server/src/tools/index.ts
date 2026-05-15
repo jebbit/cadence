@@ -1,39 +1,30 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CadenceDb } from '../db/client.js';
+import { toolRegistrars } from './registry.js';
 
-export type ToolContext = {
-  db: CadenceDb;
-  tz: string;
-  userId: string;
-};
+// Re-export everything from registry so existing callers work unchanged.
+export { toolRegistrars, wrap, type ToolContext, type ToolRegistrar } from './registry.js';
 
-export type ToolRegistrar = (server: McpServer, ctx: ToolContext) => void;
+// Tool imports — each file pushes its registrar onto toolRegistrars at module load.
+// These are listed alphabetically.
+import './add_task.js';
+import './carry_over.js';
+import './check_off.js';
+import './confirm_carried.js';
+import './confirm_completed.js';
+import './drop_task.js';
+import './end_day.js';
+import './get_github_review_requests.js';
+import './get_jira_assigned.js';
+import './get_patterns.js';
+import './get_progress.js';
+import './get_slack_followups.js';
+import './get_today.js';
+import './get_velocity.js';
+import './record_pattern.js';
+import './search_tasks.js';
+import './start_day.js';
+import './update_task.js';
 
-/**
- * Wraps an arbitrary JSON payload in the MCP content envelope.
- * Every tool handler returns its result through this helper.
- */
-export function wrap(payload: unknown) {
-  return {
-    content: [{ type: 'text' as const, text: JSON.stringify(payload, null, 2) }],
-  };
-}
-
-/**
- * Each tool file in this directory pushes its `register` function onto this array
- * via a top-level `toolRegistrars.push(register)` call. The bootstrap in
- * `src/index.ts` then invokes every registrar at startup.
- *
- * Builder: as you implement each tool, add an `import './tool_name';` line at
- * the bottom of this file so its side-effect registration runs.
- */
-export const toolRegistrars: ToolRegistrar[] = [];
-
-export function registerAllTools(server: McpServer, ctx: ToolContext): void {
+export function registerAllTools(server: McpServer, ctx: Parameters<typeof toolRegistrars[0]>[1]): void {
   for (const register of toolRegistrars) register(server, ctx);
 }
-
-// Tool imports go below this line. Builder adds them as each tool is implemented:
-//   import './get_today';
-//   import './add_task';
-//   ...etc
