@@ -17,6 +17,7 @@ Environment:
 
 Registering with Claude Code:
   claude mcp add cadence --scope user -- npx -y @ofrusch/cadence
+  npx -y -p @ofrusch/cadence cadence-mcp install-skill
 `;
 
 async function dispatch(argv: string[]): Promise<void> {

@@ -18,7 +18,7 @@ Requires Node 20+ and the [Claude Code CLI](https://claude.com/claude-code).
 claude mcp add cadence --scope user -- npx -y @ofrusch/cadence
 
 # 2. Install the slash commands + proactive-behavior snippet:
-npx -y @ofrusch/cadence install-skill
+npx -y -p @ofrusch/cadence cadence-mcp install-skill
 ```
 
 Restart Claude Code (`Cmd+Q`, then reopen). In any new session, type `/plan-today` to start — or just say hi, and Cadence will greet you about any forgotten check-offs from prior days.
@@ -38,7 +38,7 @@ Edit `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) a
 }
 ```
 
-Run `npx -y @ofrusch/cadence install-skill` to install the slash commands and snippet, then full-quit (Cmd+Q) and relaunch Claude Desktop.
+Run `npx -y -p @ofrusch/cadence cadence-mcp install-skill` to install the slash commands and snippet, then full-quit (Cmd+Q) and relaunch Claude Desktop.
 
 ## Slash commands
 
