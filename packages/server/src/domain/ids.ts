@@ -1,10 +1,6 @@
-/**
- * Generate a new ULID string.
- *
- * TODO(builder): use the `ulid` package — it's already in dependencies.
- * Returns a 26-character Crockford-base32 string.
- */
+import { ulid } from 'ulid';
+
+/** Generate a new ULID string (26-char Crockford-base32). */
 export function newId(): string {
-  // TODO(builder): return ulid()
-  throw new Error('not implemented: newId');
+  return ulid();
 }

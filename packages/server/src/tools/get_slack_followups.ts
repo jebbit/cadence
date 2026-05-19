@@ -1,19 +1,22 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { wrap, toolRegistrars, type ToolContext } from './registry.js';
+import { readFixture } from './_fixtures.js';
 
 const InputSchema = z.object({});
 
 type Input = z.infer<typeof InputSchema>;
 
-export function handleGetSlackFollowups() {
-  // TODO(builder): implement against the spec at
-  //   docs/superpowers/specs/2026-05-14-cadence-daily-planner-design.md §3.5
-  // v1: Read and return fixtures/external-slack.json
-  //     Shape: [{ thread_url: string, channel: string, snippet: string, sender: string, age_hours: number }, ...]
-  // Stretch: swap for a real Slack API call using conversations.history /
-  //     search.messages to find threads where the user was mentioned or replied
-  throw new Error('not implemented: cadence_get_slack_followups');
+export type SlackItem = {
+  thread_url: string;
+  channel: string;
+  snippet: string;
+  sender: string;
+  age_hours: number;
+};
+
+export function handleGetSlackFollowups(): SlackItem[] {
+  return readFixture<SlackItem[]>('external-slack.json');
 }
 
 export const register = (server: McpServer, _ctx: ToolContext): void => {

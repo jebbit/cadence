@@ -1,4 +1,7 @@
-# /checkin
+---
+description: Cadence — short progress summary for today
+allowed-tools: mcp__cadence__*
+---
 
 Short progress summary for today.
 

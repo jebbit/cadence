@@ -1,8 +1,17 @@
 node_modules/
 dist/
+packages/server/skill/
+packages/server/LICENSE
+packages/server/CHANGELOG.md
 *.log
 .env
 .env.local
 .DS_Store
 *.tsbuildinfo
 coverage/
+
+# Tooling caches / per-project workspaces
+.serena/
+
+# Local npm-pack artifacts
+*.tgz

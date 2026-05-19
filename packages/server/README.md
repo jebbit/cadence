@@ -1,0 +1,114 @@
+# @ofrusch/cadence
+
+[![npm](https://img.shields.io/npm/v/@ofrusch/cadence.svg)](https://www.npmjs.com/package/@ofrusch/cadence)
+[![license](https://img.shields.io/npm/l/@ofrusch/cadence.svg)](https://github.com/ofrusch/cadence/blob/main/LICENSE)
+[![node](https://img.shields.io/node/v/@ofrusch/cadence.svg)](https://nodejs.org)
+
+> A velocity-aware daily-planner MCP server for Claude.
+> Learns how much you actually get done in a day, so it can plan smarter ones over time.
+
+Cadence lives inside Claude Desktop and Claude Code. It tracks today's plan, prior-day carryovers, and possibly-forgotten completions; learns patterns about how you work (which categories you finish, which sources of work tend to slip, where your estimates drift); and quietly surfaces what's useful when it's useful. The agent is the UI.
+
+## Install
+
+Requires Node 20+ and the [Claude Code CLI](https://claude.com/claude-code).
+
+```bash
+# 1. Register Cadence as an MCP server (user scope):
+claude mcp add cadence --scope user -- npx -y @ofrusch/cadence
+
+# 2. Install the slash commands + proactive-behavior snippet:
+npx -y @ofrusch/cadence install-skill
+```
+
+Restart Claude Code (`Cmd+Q`, then reopen). In any new session, type `/plan-today` to start — or just say hi, and Cadence will greet you about any forgotten check-offs from prior days.
+
+### Claude Desktop
+
+Edit `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) and add:
+
+```jsonc
+{
+  "mcpServers": {
+    "cadence": {
+      "command": "npx",
+      "args": ["-y", "@ofrusch/cadence"]
+    }
+  }
+}
+```
+
+Run `npx -y @ofrusch/cadence install-skill` to install the slash commands and snippet, then full-quit (Cmd+Q) and relaunch Claude Desktop.
+
+## Slash commands
+
+| Command | What it does |
+|---|---|
+| `/plan-today` | Interactive start-of-day flow. Surfaces forgotten check-offs, carryovers, and external suggestions. |
+| `/checkin` | 3-line progress summary with a pace heuristic. |
+| `/checkoff <task>` | Mark a planned task done by fuzzy match. |
+| `/wrap-up` | End-of-day reflection. Runs the pattern extractor. |
+
+Cadence also acts proactively (via the injected CLAUDE.md snippet): it greets you on first message of a session if you have unresolved tasks, offers to check things off when you mention finishing work, and nudges you toward `/wrap-up` when you signal you're logging off.
+
+## Tools
+
+The MCP server exposes 18 `cadence_*` tools. Highlights:
+
+- **`cadence_start_day`** — idempotent per local day. Returns `carried_over`, `forgotten_check_offs`, `external_suggestions`, top patterns, and a yesterday summary.
+- **`cadence_end_day`** — runs the pattern extractor; returns `new_patterns_recorded`.
+- **CRUD:** `add_task`, `check_off`, `carry_over`, `confirm_carried`, `confirm_completed`, `drop_task`, `update_task`.
+- **Queries:** `get_today`, `get_progress`, `get_velocity`, `search_tasks`.
+- **External (fixture-backed):** `get_jira_assigned`, `get_slack_followups`, `get_github_review_requests`.
+- **Patterns:** `record_pattern`, `get_patterns`.
+
+Full tool reference and schemas: <https://github.com/ofrusch/cadence#tool-reference>.
+
+## How the learning loop works
+
+Every meaningful event becomes a signal in `task_signals` — estimates, completions, carries (with reasons), procrastination markers. `end_day` runs a rule-based extractor over the last 14 days:
+
+- **Category completion rate.** ≥80% finished → `velocity` pattern; ≤30% → `procrastination`.
+- **Source carry rate.** ≥50% of tasks from a source carried at least once → `procrastination`.
+- **Size drift.** Mean `size_actual` differs from `size_estimate` by ≥0.5 buckets → `estimate_bias`.
+
+Patterns supersede earlier same-key ones rather than accumulating. `start_day` surfaces the top 5 to the agent so the next plan is informed.
+
+## Configuration
+
+| Env var | Default | What |
+|---|---|---|
+| `CADENCE_DB_PATH` | `~/.cadence/cadence.db` | SQLite location. |
+| `CADENCE_TZ` | system timezone | IANA timezone for "today" semantics. |
+
+## Privacy
+
+Everything is local. The MCP server runs as a child process of your Claude client over stdio — there's no network traffic, no remote storage, no telemetry. Anthropic sees the tool calls and results just like any other MCP tool use; nothing else leaves your machine.
+
+## CLI
+
+```
+cadence-mcp                Run the MCP server over stdio (default).
+cadence-mcp serve          Same as above.
+cadence-mcp install-skill  Install slash commands + inject CLAUDE.md snippet.
+cadence-mcp help           Show usage.
+```
+
+## Uninstall
+
+```bash
+claude mcp remove --scope user cadence
+rm ~/.claude/commands/{plan-today,checkin,checkoff,wrap-up}.md
+# Then manually remove the <!-- BEGIN cadence --> block from ~/.claude/CLAUDE.md
+# Optionally drop the database:
+rm -rf ~/.cadence
+```
+
+## Links
+
+- **Source & issues:** <https://github.com/ofrusch/cadence>
+- **Changelog:** <https://github.com/ofrusch/cadence/blob/main/CHANGELOG.md>
+
+## License
+
+MIT — see [LICENSE](./LICENSE).

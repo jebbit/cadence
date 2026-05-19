@@ -23,19 +23,19 @@ cd "$REPO_ROOT"
 pnpm install --frozen-lockfile 2>/dev/null || pnpm install
 
 step "Building server"
-pnpm --filter @cadence/server build
+pnpm --filter @ofrusch/cadence build
 
 step "Running migrations against $DB_PATH"
 mkdir -p "$(dirname "$DB_PATH")"
-CADENCE_DB_PATH="$DB_PATH" pnpm --filter @cadence/server db:migrate
+CADENCE_DB_PATH="$DB_PATH" pnpm --filter @ofrusch/cadence db:migrate
 
 if [[ "${1:-}" != "--no-seed" ]]; then
   step "Seeding fake history"
-  if CADENCE_DB_PATH="$DB_PATH" pnpm --filter @cadence/server seed; then
+  if CADENCE_DB_PATH="$DB_PATH" pnpm --filter @ofrusch/cadence seed; then
     : # seed succeeded
   else
     warn "Seed failed — the scaffold ships an unimplemented stub at packages/server/seed/seed.ts."
-    warn "Builder: implement the seed script and re-run 'pnpm --filter @cadence/server seed'."
+    warn "Builder: implement the seed script and re-run 'pnpm --filter @ofrusch/cadence seed'."
     warn "Continuing install without seeded data."
   fi
 else

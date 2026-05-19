@@ -1,6 +1,11 @@
 import { z } from 'zod';
+import { eq } from 'drizzle-orm';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { wrap, toolRegistrars, type ToolContext } from './registry.js';
+import { getDb } from '../db/client.js';
+import { tasks } from '../db/schema.js';
+import { appendCarryReason, getTaskById } from '../domain/tasks.js';
+import { todayInTz } from '../domain/time.js';
 
 const InputSchema = z.object({
   task_id: z.string(),
@@ -9,22 +14,31 @@ const InputSchema = z.object({
 
 type Input = z.infer<typeof InputSchema>;
 
-export function handleDropTask(_ctx: ToolContext, _input: Input) {
-  // TODO(builder): implement against the spec at
-  //   docs/superpowers/specs/2026-05-14-cadence-daily-planner-design.md §3.3
-  // - Fetch task by task_id; throw if not found
-  // - Set status='dropped'
-  // - Store reason (consider adding to carry_reasons or a separate field)
-  // - Return the updated Task row
-  throw new Error('not implemented: cadence_drop_task');
+export function handleDropTask(ctx: ToolContext, input: Input) {
+  const existing = getTaskById(input.task_id);
+
+  if (!existing) throw new Error(`task not found: ${input.task_id}`);
+
+  const today = todayInTz(ctx.tz);
+  const nextReasons = appendCarryReason(existing.carryReasons, {
+    date: today,
+    reason: `[dropped] ${input.reason}`,
+  });
+
+  getDb()
+    .update(tasks)
+    .set({ status: 'dropped', carryReasons: nextReasons })
+    .where(eq(tasks.id, input.task_id))
+    .run();
+
+  return getTaskById(input.task_id);
 }
 
 export const register = (server: McpServer, ctx: ToolContext): void => {
   server.registerTool(
     'cadence_drop_task',
     {
-      description:
-        'Marks a task as dropped (deliberately abandoned). Records the reason.',
+      description: 'Marks a task as dropped (deliberately abandoned). Records the reason.',
       inputSchema: InputSchema,
     },
     async (input) => wrap(handleDropTask(ctx, input)),

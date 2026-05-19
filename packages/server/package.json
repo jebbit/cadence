@@ -1,20 +1,60 @@
 {
-  "name": "@cadence/server",
+  "name": "@ofrusch/cadence",
   "version": "0.1.0",
-  "private": true,
+  "description": "Cadence — a velocity-aware daily-planner MCP server for Claude. Learns how much you actually get done in a day, so it can plan smarter ones over time.",
   "type": "module",
   "bin": {
-    "cadence-server": "./dist/index.js"
+    "cadence-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "fixtures",
+    "skill",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "mcp",
+    "claude",
+    "claude-code",
+    "claude-desktop",
+    "model-context-protocol",
+    "anthropic",
+    "daily-planner",
+    "productivity",
+    "todo",
+    "agent"
+  ],
+  "author": "Owen Carpenter <ofrusch@users.noreply.github.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/ofrusch/cadence#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ofrusch/cadence.git",
+    "directory": "packages/server"
+  },
+  "bugs": {
+    "url": "https://github.com/ofrusch/cadence/issues"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && cp -r src/db/migrations dist/db/migrations",
-    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json && cp -r src/db/migrations dist/db/migrations && chmod +x dist/index.js && pnpm run bundle-skill && pnpm run bundle-meta",
+    "bundle-skill": "rm -rf skill && mkdir -p skill/commands && cp ../skill/CADENCE-CLAUDE.md skill/CADENCE-CLAUDE.md && cp ../skill/commands/*.md skill/commands/",
+    "bundle-meta": "cp ../../LICENSE LICENSE && cp ../../CHANGELOG.md CHANGELOG.md",
+    "dev": "tsx watch src/index.ts serve",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
-    "seed": "tsx seed/seed.ts"
+    "seed": "tsx seed/seed.ts",
+    "prepublishOnly": "pnpm build"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",

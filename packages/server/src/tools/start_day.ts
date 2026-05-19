@@ -1,6 +1,21 @@
 import { z } from 'zod';
+import { and, eq, inArray, lt } from 'drizzle-orm';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { wrap, toolRegistrars, type ToolContext } from './registry.js';
+import { config } from '../config.js';
+import { getDb } from '../db/client.js';
+import { days, forgottenSuppression, tasks } from '../db/schema.js';
+import { ensureDay, getDayByDate } from '../domain/days.js';
+import { parseCarryReasons, type Task } from '../domain/tasks.js';
+import { daysAgo, hoursBetween, nowIso, todayInTz } from '../domain/time.js';
+import {
+  handleGetGithubReviewRequests,
+  type GithubItem,
+} from './get_github_review_requests.js';
+import { handleGetJiraAssigned, type JiraItem } from './get_jira_assigned.js';
+import { handleGetSlackFollowups, type SlackItem } from './get_slack_followups.js';
+import { queryActivePatterns } from './get_patterns.js';
+import { type ApiPattern } from './_patterns.js';
 
 const InputSchema = z.object({
   date: z.string().optional(),
@@ -8,22 +23,155 @@ const InputSchema = z.object({
 
 type Input = z.infer<typeof InputSchema>;
 
-export function handleStartDay(_ctx: ToolContext, _input: Input) {
-  // TODO(builder): implement against the spec at
-  //   docs/superpowers/specs/2026-05-14-cadence-daily-planner-design.md §3.1
-  // Key behaviors:
-  // - idempotent per local day (§3.8): if day already started, return the same payload
-  // - ensureDay() to create/fetch the day row; set started_at on first call
-  // - carried_over: tasks with status='planned' from prior days where carry_count>0
-  //   AND carry_reasons has an entry in the last 2 days (§3.2)
-  // - forgotten_check_offs: status='planned' from prior day with carry_count=0 OR
-  //   origin_day_id older than N days with no recent carry reason (§3.2)
-  //   suppressed for 6 hours after last surfacing (§3.8, uses forgotten_suppression table)
-  // - external_suggestions: call get_jira_assigned + get_slack_followups +
-  //   get_github_review_requests stubs; don't commit to tasks table yet
-  // - user_patterns: top 5 active patterns from user_patterns table
-  // - yesterday_summary: human-readable string from prior day's completions
-  throw new Error('not implemented: cadence_start_day');
+export type ExternalSuggestion =
+  | { source: 'jira'; external_ref: string; text: string; meta: JiraItem }
+  | { source: 'slack'; external_ref: string; text: string; meta: SlackItem }
+  | { source: 'github'; external_ref: string; text: string; meta: GithubItem };
+
+export type StartDayResult = {
+  date: string;
+  carried_over: Task[];
+  forgotten_check_offs: Task[];
+  external_suggestions: ExternalSuggestion[];
+  user_patterns: ApiPattern[];
+  yesterday_summary: string;
+};
+
+function hasRecentCarryReason(carryReasonsRaw: string, today: string, withinDays: number): boolean {
+  const reasons = parseCarryReasons(carryReasonsRaw);
+  if (reasons.length === 0) return false;
+
+  const cutoff = daysAgo(today, withinDays);
+
+  return reasons.some((r) => r.date >= cutoff);
+}
+
+function buildYesterdaySummary(ctx: ToolContext, today: string): string {
+  const yesterday = daysAgo(today, 1);
+  const yDay = getDayByDate(ctx.userId, yesterday);
+  if (!yDay) return '';
+
+  const yTasks = getDb().select().from(tasks).where(eq(tasks.dayId, yDay.id)).all();
+  if (yTasks.length === 0) return '';
+
+  const done = yTasks.filter((t) => t.status === 'done').length;
+  const dropped = yTasks.filter((t) => t.status === 'dropped').length;
+  const carried = yTasks.filter((t) => t.carryCount > 0 && t.dayId !== yDay.id).length;
+
+  return `Yesterday: ${done} done, ${carried} carried, ${dropped} dropped (${yTasks.length} planned).`;
+}
+
+function gatherExternalSuggestions(): ExternalSuggestion[] {
+  const jira: ExternalSuggestion[] = handleGetJiraAssigned().map((j) => ({
+    source: 'jira',
+    external_ref: j.key,
+    text: j.title,
+    meta: j,
+  }));
+
+  const slack: ExternalSuggestion[] = handleGetSlackFollowups().map((s) => ({
+    source: 'slack',
+    external_ref: s.thread_url,
+    text: s.snippet,
+    meta: s,
+  }));
+
+  const github: ExternalSuggestion[] = handleGetGithubReviewRequests().map((g) => ({
+    source: 'github',
+    external_ref: g.url,
+    text: `Review ${g.repo}#${g.pr_number}: ${g.title}`,
+    meta: g,
+  }));
+
+  return [...jira, ...slack, ...github];
+}
+
+export function handleStartDay(ctx: ToolContext, input: Input): StartDayResult {
+  const today = input.date ?? todayInTz(ctx.tz);
+  const day = ensureDay(ctx.userId, today);
+  const db = getDb();
+
+  // Idempotent per local day (§3.8): first call sets startedAt, later calls
+  // recompute the same payload. The suppression table prevents re-emission
+  // of forgotten_check_offs across calls.
+  if (day.startedAt === null) {
+    db.update(days).set({ startedAt: nowIso() }).where(eq(days.id, day.id)).run();
+  }
+
+  // carried_over: tasks anchored to TODAY with carry_count>0 and a recent reason.
+  const todaysTasks = db.select().from(tasks).where(eq(tasks.dayId, day.id)).all();
+
+  const carriedOver = todaysTasks.filter(
+    (t) =>
+      t.status === 'planned' &&
+      t.carryCount > 0 &&
+      hasRecentCarryReason(t.carryReasons, today, 2),
+  );
+
+  // forgotten_check_offs: planned tasks on PRIOR days that were never moved,
+  //   i.e. carry_count===0 OR no carry reason within the last N days.
+  const priorPlanned = db
+    .select({ task: tasks })
+    .from(tasks)
+    .innerJoin(days, eq(tasks.dayId, days.id))
+    .where(
+      and(
+        eq(tasks.userId, ctx.userId),
+        eq(tasks.status, 'planned'),
+        lt(days.date, today),
+      ),
+    )
+    .all()
+    .map((r) => r.task);
+
+  const forgottenCandidates = priorPlanned.filter(
+    (t) =>
+      t.carryCount === 0 ||
+      !hasRecentCarryReason(t.carryReasons, today, config.forgottenAgeThresholdDays),
+  );
+
+  // §3.8: suppress tasks surfaced within the last 6 hours.
+  const now = nowIso();
+  const candidateIds = forgottenCandidates.map((t) => t.id);
+
+  const suppressedIds = new Set(
+    (candidateIds.length === 0
+      ? []
+      : db
+          .select()
+          .from(forgottenSuppression)
+          .where(inArray(forgottenSuppression.taskId, candidateIds))
+          .all()
+    )
+      .filter((r) => hoursBetween(r.surfacedAt, now) < config.forgottenSuppressionHours)
+      .map((r) => r.taskId),
+  );
+
+  const forgottenCheckOffs = forgottenCandidates.filter((t) => !suppressedIds.has(t.id));
+
+  // Refresh suppression timestamps for the tasks we're surfacing now.
+  forgottenCheckOffs.forEach((t) => {
+    db.insert(forgottenSuppression)
+      .values({ taskId: t.id, surfacedAt: now })
+      .onConflictDoUpdate({
+        target: forgottenSuppression.taskId,
+        set: { surfacedAt: now },
+      })
+      .run();
+  });
+
+  const externalSuggestions = gatherExternalSuggestions();
+  const userPatterns = queryActivePatterns(ctx, { limit: 5 });
+  const yesterdaySummary = buildYesterdaySummary(ctx, today);
+
+  return {
+    date: today,
+    carried_over: carriedOver,
+    forgotten_check_offs: forgottenCheckOffs,
+    external_suggestions: externalSuggestions,
+    user_patterns: userPatterns,
+    yesterday_summary: yesterdaySummary,
+  };
 }
 
 export const register = (server: McpServer, ctx: ToolContext): void => {

@@ -1,19 +1,23 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { wrap, toolRegistrars, type ToolContext } from './registry.js';
+import { readFixture } from './_fixtures.js';
 
 const InputSchema = z.object({});
 
 type Input = z.infer<typeof InputSchema>;
 
-export function handleGetGithubReviewRequests() {
-  // TODO(builder): implement against the spec at
-  //   docs/superpowers/specs/2026-05-14-cadence-daily-planner-design.md §3.5
-  // v1: Read and return fixtures/external-github.json
-  //     Shape: [{ repo: string, pr_number: number, title: string, author: string, age_hours: number, url: string }, ...]
-  // Stretch (easiest real integration — no OAuth): use `gh pr list --json`
-  //     via the GitHub CLI (gh is widely installed, uses existing auth)
-  throw new Error('not implemented: cadence_get_github_review_requests');
+export type GithubItem = {
+  repo: string;
+  pr_number: number;
+  title: string;
+  author: string;
+  age_hours: number;
+  url: string;
+};
+
+export function handleGetGithubReviewRequests(): GithubItem[] {
+  return readFixture<GithubItem[]>('external-github.json');
 }
 
 export const register = (server: McpServer, _ctx: ToolContext): void => {

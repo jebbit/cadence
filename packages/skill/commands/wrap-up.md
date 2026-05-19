@@ -1,4 +1,7 @@
-# /wrap-up
+---
+description: Cadence — interactive end-of-day reflection and wrap-up
+allowed-tools: mcp__cadence__*
+---
 
 Interactive end-of-day flow.
 

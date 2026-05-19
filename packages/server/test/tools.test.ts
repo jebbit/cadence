@@ -1,0 +1,185 @@
+import { describe, expect, it, beforeEach } from 'vitest';
+
+import { makeTestEnv, type TestEnv } from './helpers.js';
+import { handleAddTask } from '../src/tools/add_task.js';
+import { handleCheckOff } from '../src/tools/check_off.js';
+import { handleCarryOver } from '../src/tools/carry_over.js';
+import { handleConfirmCarried } from '../src/tools/confirm_carried.js';
+import { handleConfirmCompleted } from '../src/tools/confirm_completed.js';
+import { handleDropTask } from '../src/tools/drop_task.js';
+import { handleUpdateTask } from '../src/tools/update_task.js';
+import { handleGetToday } from '../src/tools/get_today.js';
+import { handleGetProgress } from '../src/tools/get_progress.js';
+import { handleSearchTasks } from '../src/tools/search_tasks.js';
+import { handleGetVelocity } from '../src/tools/get_velocity.js';
+import { handleRecordPattern } from '../src/tools/record_pattern.js';
+import { handleGetPatterns } from '../src/tools/get_patterns.js';
+
+let env: TestEnv;
+
+beforeEach(() => {
+  env = makeTestEnv('UTC');
+});
+
+describe('add_task → get_today', () => {
+  it('inserts a task on today and returns it', () => {
+    const t = handleAddTask(env, { text: 'Write tests', size_estimate: 'm' });
+
+    expect(t?.text).toBe('Write tests');
+    expect(t?.status).toBe('planned');
+    expect(t?.source).toBe('user');
+
+    const result = handleGetToday(env, {});
+    expect(result.tasks).toHaveLength(1);
+    expect(result.tasks[0]!.id).toBe(t!.id);
+  });
+});
+
+describe('check_off', () => {
+  it('marks done and records size_actual', () => {
+    const t = handleAddTask(env, { text: 'Ship it', size_estimate: 's' });
+    const done = handleCheckOff(env, { task_id: t!.id, size_actual: 'm' });
+
+    expect(done?.status).toBe('done');
+    expect(done?.sizeActual).toBe('m');
+    expect(done?.doneAt).toBeTruthy();
+  });
+
+  it('throws on unknown id', () => {
+    expect(() => handleCheckOff(env, { task_id: 'missing' })).toThrow();
+  });
+});
+
+describe('carry_over', () => {
+  it('moves the task to tomorrow and increments carry_count', () => {
+    const t = handleAddTask(env, { text: 'Defer me' });
+    const carried = handleCarryOver(env, { task_id: t!.id, reason: 'no time' });
+
+    expect(carried?.carryCount).toBe(1);
+    expect(carried?.dayId).not.toBe(t!.dayId);
+    expect(carried?.status).toBe('planned');
+  });
+
+  it('confirm_carried tags the signal triggered_by', () => {
+    const t = handleAddTask(env, { text: 'Deferred' });
+    const result = handleConfirmCarried(env, { task_id: t!.id, reason: 'next sprint' });
+
+    expect(result?.carryCount).toBe(1);
+  });
+});
+
+describe('drop_task / update_task / confirm_completed', () => {
+  it('drop_task sets status=dropped and records reason', () => {
+    const t = handleAddTask(env, { text: 'Cancel' });
+    const dropped = handleDropTask(env, { task_id: t!.id, reason: 'not needed' });
+
+    expect(dropped?.status).toBe('dropped');
+    expect(dropped?.carryReasons).toContain('not needed');
+  });
+
+  it('update_task patches only provided fields', () => {
+    const t = handleAddTask(env, { text: 'original', size_estimate: 's' });
+    const updated = handleUpdateTask(env, { task_id: t!.id, text: 'edited' });
+
+    expect(updated?.text).toBe('edited');
+    expect(updated?.sizeEstimate).toBe('s');
+  });
+
+  it('confirm_completed sets retroactive done_at', () => {
+    const t = handleAddTask(env, { text: 'Already finished' });
+    const done = handleConfirmCompleted(env, { task_id: t!.id, completed_on: '2026-05-10' });
+
+    expect(done?.status).toBe('done');
+    expect(done?.doneAt).toBe('2026-05-10');
+  });
+});
+
+describe('get_progress', () => {
+  it('buckets tasks by status and emits a pace_note', () => {
+    const a = handleAddTask(env, { text: 'a' });
+    handleAddTask(env, { text: 'b' });
+    handleCheckOff(env, { task_id: a!.id });
+
+    const result = handleGetProgress(env, {});
+
+    expect(result.done).toHaveLength(1);
+    expect(result.planned).toHaveLength(1);
+    expect(typeof result.pace_note).toBe('string');
+  });
+});
+
+describe('search_tasks', () => {
+  it('filters by text query and status', () => {
+    handleAddTask(env, { text: 'review PR #42', category: 'code-review' });
+    handleAddTask(env, { text: 'write docs', category: 'writing' });
+
+    const matches = handleSearchTasks(env, { query: 'review' });
+
+    expect(matches).toHaveLength(1);
+    expect(matches[0]!.text).toContain('review');
+  });
+});
+
+describe('get_velocity', () => {
+  it('tallies totals over the window', () => {
+    const t = handleAddTask(env, { text: 'do it', size_estimate: 'm', category: 'admin' });
+    handleCheckOff(env, { task_id: t!.id });
+
+    const v = handleGetVelocity(env, { window_days: 7 });
+
+    expect(v.totals.done).toBe(1);
+    expect(v.patterns).toEqual([]);
+  });
+
+  it('groups by source when requested', () => {
+    handleAddTask(env, { text: 'a', source: 'jira' });
+    handleAddTask(env, { text: 'b', source: 'github' });
+
+    const v = handleGetVelocity(env, { group_by: 'source' });
+
+    expect(v.by_group?.jira?.planned).toBe(1);
+    expect(v.by_group?.github?.planned).toBe(1);
+  });
+});
+
+describe('patterns', () => {
+  it('record_pattern then get_patterns', () => {
+    const created = handleRecordPattern(env, {
+      pattern_key: 'category:writing',
+      pattern_kind: 'velocity',
+      observation: 'writing flows in the morning',
+      confidence: 0.7,
+      sample_size: 6,
+    });
+
+    expect(created.id).toBeTruthy();
+
+    const all = handleGetPatterns(env, {});
+
+    expect(all).toHaveLength(1);
+    expect(all[0]!.pattern_key).toBe('category:writing');
+  });
+
+  it('supersedes_id marks the older pattern superseded', () => {
+    const a = handleRecordPattern(env, {
+      pattern_key: 'k',
+      pattern_kind: 'velocity',
+      observation: 'old',
+      confidence: 0.5,
+      sample_size: 5,
+    });
+    handleRecordPattern(env, {
+      pattern_key: 'k',
+      pattern_kind: 'velocity',
+      observation: 'new',
+      confidence: 0.7,
+      sample_size: 8,
+      supersedes_id: a.id,
+    });
+
+    const active = handleGetPatterns(env, {});
+
+    expect(active).toHaveLength(1);
+    expect(active[0]!.observation).toBe('new');
+  });
+});

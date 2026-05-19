@@ -1,6 +1,12 @@
 import { z } from 'zod';
+import { eq } from 'drizzle-orm';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { wrap, toolRegistrars, type ToolContext } from './registry.js';
+import { getDb } from '../db/client.js';
+import { tasks } from '../db/schema.js';
+import { recordSignal } from '../domain/signals.js';
+import { getTaskById } from '../domain/tasks.js';
+import { nowIso } from '../domain/time.js';
 
 const InputSchema = z.object({
   task_id: z.string(),
@@ -10,14 +16,28 @@ const InputSchema = z.object({
 
 type Input = z.infer<typeof InputSchema>;
 
-export function handleCheckOff(_ctx: ToolContext, _input: Input) {
-  // TODO(builder): implement against the spec at
-  //   docs/superpowers/specs/2026-05-14-cadence-daily-planner-design.md §3.3
-  // - Fetch task by task_id; throw if not found
-  // - Set status='done', done_at=nowIso(), size_actual if provided
-  // - Emit a 'completion' signal via recordSignal() with { size_actual, on_time: true, retroactive: false }
-  // - Return the updated Task row
-  throw new Error('not implemented: cadence_check_off');
+export function handleCheckOff(_ctx: ToolContext, input: Input) {
+  const existing = getTaskById(input.task_id);
+
+  if (!existing) throw new Error(`task not found: ${input.task_id}`);
+
+  const now = nowIso();
+  const sizeActual = input.size_actual ?? existing.sizeActual;
+
+  getDb()
+    .update(tasks)
+    .set({ status: 'done', doneAt: now, sizeActual })
+    .where(eq(tasks.id, input.task_id))
+    .run();
+
+  recordSignal(input.task_id, 'completion', {
+    size_actual: sizeActual ?? null,
+    on_time: true,
+    retroactive: false,
+    note: input.note ?? null,
+  });
+
+  return getTaskById(input.task_id);
 }
 
 export const register = (server: McpServer, ctx: ToolContext): void => {

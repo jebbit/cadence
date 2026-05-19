@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { wrap, toolRegistrars, type ToolContext } from './registry.js';
+import { getDb } from '../db/client.js';
+import { tasks } from '../db/schema.js';
+import { ensureDay } from '../domain/days.js';
+import { newId } from '../domain/ids.js';
+import { recordSignal } from '../domain/signals.js';
+import { getTaskById } from '../domain/tasks.js';
+import { todayInTz } from '../domain/time.js';
 
 const InputSchema = z.object({
   text: z.string(),
@@ -15,23 +22,39 @@ const InputSchema = z.object({
 
 type Input = z.infer<typeof InputSchema>;
 
-export function handleAddTask(_ctx: ToolContext, _input: Input) {
-  // TODO(builder): implement against the spec at
-  //   docs/superpowers/specs/2026-05-14-cadence-daily-planner-design.md §3.3
-  // - ensureDay() for today, use its id as day_id and origin_day_id
-  // - newId() for the task id
-  // - source defaults to 'user' if omitted
-  // - Insert into tasks table; return the created Task row
-  // - Optionally emit an 'estimate' signal via recordSignal() if size_estimate is provided
-  throw new Error('not implemented: cadence_add_task');
+export function handleAddTask(ctx: ToolContext, input: Input) {
+  const date = todayInTz(ctx.tz);
+  const day = ensureDay(ctx.userId, date);
+  const id = newId();
+
+  getDb()
+    .insert(tasks)
+    .values({
+      id,
+      userId: ctx.userId,
+      dayId: day.id,
+      originDayId: day.id,
+      source: input.source ?? 'user',
+      externalRef: input.external_ref ?? null,
+      text: input.text,
+      sizeEstimate: input.size_estimate ?? null,
+      category: input.category ?? null,
+      energyTag: input.energy_tag ?? null,
+    })
+    .run();
+
+  if (input.size_estimate) {
+    recordSignal(id, 'estimate', { size: input.size_estimate });
+  }
+
+  return getTaskById(id);
 }
 
 export const register = (server: McpServer, ctx: ToolContext): void => {
   server.registerTool(
     'cadence_add_task',
     {
-      description:
-        "Adds a new task to today's plan. Returns the created Task row.",
+      description: "Adds a new task to today's plan. Returns the created Task row.",
       inputSchema: InputSchema,
     },
     async (input) => wrap(handleAddTask(ctx, input)),

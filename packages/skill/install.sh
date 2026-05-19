@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+HERE="$(cd "$(dirname "$0")" && pwd)"
 TARGET="${HOME}/.claude/CLAUDE.md"
-SOURCE="$(dirname "$0")/CADENCE-CLAUDE.md"
+SOURCE="${HERE}/CADENCE-CLAUDE.md"
+COMMANDS_SRC="${HERE}/commands"
+COMMANDS_DST="${HOME}/.claude/commands"
 BEGIN="<!-- BEGIN cadence -->"
 END="<!-- END cadence -->"
 
@@ -11,9 +14,10 @@ if [[ ! -f "$SOURCE" ]]; then
   exit 1
 fi
 
-mkdir -p "$(dirname "$TARGET")"
+mkdir -p "$(dirname "$TARGET")" "$COMMANDS_DST"
 touch "$TARGET"
 
+# 1) Inject (or refresh) the CLAUDE.md proactive-behavior snippet between markers.
 if grep -qF "$BEGIN" "$TARGET"; then
   awk -v begin="$BEGIN" -v end="$END" -v src="$SOURCE" '
     $0 == begin {
@@ -33,5 +37,14 @@ else
   cat "$SOURCE" >> "$TARGET"
   echo "Cadence: appended block to $TARGET"
 fi
+
+# 2) Install slash commands into ~/.claude/commands/ so Claude Code can see them.
+#    Each plan-today.md becomes /plan-today, etc.
+for f in "$COMMANDS_SRC"/*.md; do
+  [[ -e "$f" ]] || continue
+  name="$(basename "$f")"
+  cp "$f" "$COMMANDS_DST/$name"
+  echo "Cadence: installed slash command /$(basename "$name" .md)"
+done
 
 echo "Done. Restart Claude Code / Claude Desktop to pick up the change."

@@ -1,6 +1,10 @@
 import { z } from 'zod';
+import { eq } from 'drizzle-orm';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { wrap, toolRegistrars, type ToolContext } from './registry.js';
+import { getDb } from '../db/client.js';
+import { tasks } from '../db/schema.js';
+import { getTaskById } from '../domain/tasks.js';
 
 const InputSchema = z.object({
   task_id: z.string(),
@@ -12,13 +16,23 @@ const InputSchema = z.object({
 
 type Input = z.infer<typeof InputSchema>;
 
-export function handleUpdateTask(_ctx: ToolContext, _input: Input) {
-  // TODO(builder): implement against the spec at
-  //   docs/superpowers/specs/2026-05-14-cadence-daily-planner-design.md §3.3
-  // - Fetch task by task_id; throw if not found
-  // - Apply only the fields that are present in input (partial update)
-  // - Return the updated Task row
-  throw new Error('not implemented: cadence_update_task');
+export function handleUpdateTask(_ctx: ToolContext, input: Input) {
+  const existing = getTaskById(input.task_id);
+
+  if (!existing) throw new Error(`task not found: ${input.task_id}`);
+
+  const patch: Record<string, unknown> = {};
+
+  if (input.text !== undefined) patch.text = input.text;
+  if (input.size_estimate !== undefined) patch.sizeEstimate = input.size_estimate;
+  if (input.category !== undefined) patch.category = input.category;
+  if (input.energy_tag !== undefined) patch.energyTag = input.energy_tag;
+
+  if (Object.keys(patch).length > 0) {
+    getDb().update(tasks).set(patch).where(eq(tasks.id, input.task_id)).run();
+  }
+
+  return getTaskById(input.task_id);
 }
 
 export const register = (server: McpServer, ctx: ToolContext): void => {

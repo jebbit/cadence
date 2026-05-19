@@ -1,27 +1,40 @@
 import { z } from 'zod';
+import { and, desc, eq, gte, isNull, type SQL } from 'drizzle-orm';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { wrap, toolRegistrars, type ToolContext } from './registry.js';
+import { getDb } from '../db/client.js';
+import { userPatterns } from '../db/schema.js';
+import { toApiPattern, type ApiPattern } from './_patterns.js';
 
 const InputSchema = z.object({
-  kind: z
-    .enum(['velocity', 'estimate_bias', 'procrastination', 'energy'])
-    .optional(),
+  kind: z.enum(['velocity', 'estimate_bias', 'procrastination', 'energy']).optional(),
   min_confidence: z.number().min(0).max(1).optional(),
   limit: z.number().int().positive().optional(),
 });
 
 type Input = z.infer<typeof InputSchema>;
 
-export function handleGetPatterns(_ctx: ToolContext, _input: Input) {
-  // TODO(builder): implement against the spec at
-  //   docs/superpowers/specs/2026-05-14-cadence-daily-planner-design.md §3.6
-  // - Query user_patterns where superseded_at IS NULL (active patterns only)
-  // - Filter by kind if provided
-  // - Filter by confidence >= min_confidence if provided
-  // - Limit results to `limit` rows if provided (default: return all matching)
-  // - Order by confidence DESC, then computed_at DESC
-  // - Return Pattern[]
-  throw new Error('not implemented: cadence_get_patterns');
+export function queryActivePatterns(ctx: ToolContext, input: Input): ApiPattern[] {
+  const filters: SQL[] = [eq(userPatterns.userId, ctx.userId), isNull(userPatterns.supersededAt)];
+
+  if (input.kind) filters.push(eq(userPatterns.patternKind, input.kind));
+  if (input.min_confidence !== undefined) {
+    filters.push(gte(userPatterns.confidence, input.min_confidence));
+  }
+
+  let q = getDb()
+    .select()
+    .from(userPatterns)
+    .where(and(...filters))
+    .orderBy(desc(userPatterns.confidence), desc(userPatterns.computedAt));
+
+  const rows = input.limit ? q.limit(input.limit).all() : q.all();
+
+  return rows.map(toApiPattern);
+}
+
+export function handleGetPatterns(ctx: ToolContext, input: Input) {
+  return queryActivePatterns(ctx, input);
 }
 
 export const register = (server: McpServer, ctx: ToolContext): void => {

@@ -1,4 +1,7 @@
-# /plan-today
+---
+description: Cadence — interactive start-of-day planning flow
+allowed-tools: mcp__cadence__*
+---
 
 Interactive start-of-day flow.
 

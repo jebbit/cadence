@@ -1,25 +1,39 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
+import { spawnSync } from 'node:child_process';
 
-const targets = [];
-if (platform() === 'darwin') {
-  targets.push(`${homedir()}/Library/Application Support/Claude/claude_desktop_config.json`);
-} else if (platform() === 'linux') {
-  targets.push(`${homedir()}/.config/Claude/claude_desktop_config.json`);
-}
-targets.push(`${homedir()}/.claude/mcp.json`);
+// 1. Claude Desktop (file-based config) ─
+const desktopPath =
+  platform() === 'darwin'
+    ? `${homedir()}/Library/Application Support/Claude/claude_desktop_config.json`
+    : platform() === 'linux'
+      ? `${homedir()}/.config/Claude/claude_desktop_config.json`
+      : null;
 
-for (const path of targets) {
-  if (!existsSync(path)) continue;
+if (desktopPath && existsSync(desktopPath)) {
   try {
-    const config = JSON.parse(readFileSync(path, 'utf8'));
+    const config = JSON.parse(readFileSync(desktopPath, 'utf8'));
+
     if (config.mcpServers && 'cadence' in config.mcpServers) {
       delete config.mcpServers.cadence;
-      writeFileSync(path, JSON.stringify(config, null, 2));
-      console.log(`  ✓ removed cadence from ${path}`);
+      writeFileSync(desktopPath, JSON.stringify(config, null, 2));
+      console.log(`  ✓ removed cadence from ${desktopPath}`);
     }
-  } catch (err) {
-    console.error(`  ! failed to parse ${path} — skipping`);
+  } catch {
+    console.error(`  ! failed to parse ${desktopPath} — skipping`);
+  }
+}
+
+// 2. Claude Code (via CLI) ─
+const claudeBin = spawnSync('which', ['claude']).stdout.toString().trim();
+
+if (claudeBin) {
+  const remove = spawnSync(claudeBin, ['mcp', 'remove', '--scope', 'user', 'cadence'], {
+    stdio: 'inherit',
+  });
+
+  if (remove.status === 0) {
+    console.log('  ✓ removed cadence from Claude Code (user scope)');
   }
 }

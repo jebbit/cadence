@@ -1,32 +1,47 @@
-/**
- * Timezone-aware date and time helpers.
- *
- * TODO(builder): implement using `luxon` (DateTime.now().setZone(tz), etc.).
- * Daily lifecycle code needs reliable YYYY-MM-DD strings in the user's local
- * timezone — use these helpers rather than reading `Date` directly.
- */
+import { DateTime } from 'luxon';
 
 /** Returns YYYY-MM-DD for "today" in the given IANA timezone. */
-export function todayInTz(_tz: string): string {
-  throw new Error('not implemented: todayInTz');
+export function todayInTz(tz: string): string {
+  const dt = DateTime.now().setZone(tz);
+
+  if (!dt.isValid) throw new Error(`invalid timezone: ${tz}`);
+
+  return dt.toFormat('yyyy-LL-dd');
 }
 
-/** Returns YYYY-MM-DD for the date `days` before `refDate` (UTC math). */
-export function daysAgo(_refDate: string, _days: number): string {
-  throw new Error('not implemented: daysAgo');
+/** Returns YYYY-MM-DD for the date `days` before `refDate`. Pure date math, no tz. */
+export function daysAgo(refDate: string, days: number): string {
+  const dt = DateTime.fromISO(refDate, { zone: 'utc' });
+
+  if (!dt.isValid) throw new Error(`invalid date: ${refDate}`);
+
+  return dt.minus({ days }).toFormat('yyyy-LL-dd');
 }
 
 /** Validates and normalizes a YYYY-MM-DD string. Throws on malformed input. */
-export function parseISODate(_s: string): string {
-  throw new Error('not implemented: parseISODate');
+export function parseISODate(s: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    throw new Error(`invalid YYYY-MM-DD: ${s}`);
+  }
+
+  const dt = DateTime.fromISO(s, { zone: 'utc' });
+
+  if (!dt.isValid) throw new Error(`invalid YYYY-MM-DD: ${s}`);
+
+  return dt.toFormat('yyyy-LL-dd');
 }
 
 /** Returns the current time as an ISO 8601 string in UTC. */
 export function nowIso(): string {
-  throw new Error('not implemented: nowIso');
+  return DateTime.utc().toISO()!;
 }
 
 /** Returns the absolute hour difference between two ISO 8601 strings. */
-export function hoursBetween(_aIso: string, _bIso: string): number {
-  throw new Error('not implemented: hoursBetween');
+export function hoursBetween(aIso: string, bIso: string): number {
+  const a = DateTime.fromISO(aIso);
+  const b = DateTime.fromISO(bIso);
+
+  if (!a.isValid || !b.isValid) throw new Error('invalid ISO timestamp');
+
+  return Math.abs(b.diff(a, 'hours').hours);
 }

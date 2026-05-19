@@ -1,25 +1,43 @@
 import { z } from 'zod';
+import { eq } from 'drizzle-orm';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { wrap, toolRegistrars, type ToolContext } from './registry.js';
+import { getDb } from '../db/client.js';
+import { tasks } from '../db/schema.js';
+import { recordSignal } from '../domain/signals.js';
+import { getTaskById } from '../domain/tasks.js';
+import { parseISODate } from '../domain/time.js';
 
 const InputSchema = z.object({
   task_id: z.string(),
   size_actual: z.enum(['xs', 's', 'm', 'l', 'xl']).optional(),
-  completed_on: z.string().optional(), // YYYY-MM-DD; best-effort backdate
+  completed_on: z.string().optional(),
 });
 
 type Input = z.infer<typeof InputSchema>;
 
-export function handleConfirmCompleted(_ctx: ToolContext, _input: Input) {
-  // TODO(builder): implement against the spec at
-  //   docs/superpowers/specs/2026-05-14-cadence-daily-planner-design.md §3.3
-  // - Fetch task by task_id; throw if not found
-  // - Set status='done', done_at=completed_on (if provided) or null
-  // - Set size_actual if provided
-  // - Emit a 'completion' signal with { size_actual, on_time: false, retroactive: true }
-  //   (retroactive: true tells the pattern extractor not to use this for timing inferences)
-  // - Return the updated Task row
-  throw new Error('not implemented: cadence_confirm_completed');
+export function handleConfirmCompleted(_ctx: ToolContext, input: Input) {
+  const existing = getTaskById(input.task_id);
+
+  if (!existing) throw new Error(`task not found: ${input.task_id}`);
+
+  const doneAt = input.completed_on ? parseISODate(input.completed_on) : null;
+  const sizeActual = input.size_actual ?? existing.sizeActual;
+
+  getDb()
+    .update(tasks)
+    .set({ status: 'done', doneAt, sizeActual })
+    .where(eq(tasks.id, input.task_id))
+    .run();
+
+  recordSignal(input.task_id, 'completion', {
+    size_actual: sizeActual ?? null,
+    on_time: false,
+    retroactive: true,
+    completed_on: doneAt,
+  });
+
+  return getTaskById(input.task_id);
 }
 
 export const register = (server: McpServer, ctx: ToolContext): void => {

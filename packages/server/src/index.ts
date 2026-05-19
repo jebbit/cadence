@@ -1,58 +1,50 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { eq } from 'drizzle-orm';
-import { config } from './config.js';
-import { openDb } from './db/client.js';
-import { runMigrations } from './db/migrate.js';
-import { users } from './db/schema.js';
-import { registerAllTools } from './tools/index.js';
+#!/usr/bin/env node
+import { runServer } from './server.js';
+import { installSkill } from './cli/install-skill.js';
 
-const SINGLE_USER_NAME = 'me';
+const HELP = `cadence-mcp — Cadence personal daily planner
 
-/**
- * Ensures a single 'me' user row exists; returns its id. The scaffold is
- * single-user — the column exists so multi-user is a clean future change.
- *
- * Builder: replace the hard-coded id below with a ULID once you wire up
- * `domain/ids.ts`. For now, a fixed id keeps the server bootable without
- * any other dependencies.
- */
-function bootstrapUser(): string {
-  const db = openDb(config.dbPath);
-  const existing = db.select().from(users).where(eq(users.name, SINGLE_USER_NAME)).get();
-  if (existing) return existing.id;
-  const id = '01CADENCE0BOOTSTRAP0USER000';
-  db.insert(users).values({ id, name: SINGLE_USER_NAME, timezone: config.tz }).run();
-  return id;
+Usage:
+  cadence-mcp                Run the MCP server over stdio (default).
+  cadence-mcp serve          Same as above.
+  cadence-mcp install-skill  Install slash commands and inject the
+                             proactive-behavior snippet into ~/.claude/CLAUDE.md.
+  cadence-mcp help           Show this message.
+
+Environment:
+  CADENCE_DB_PATH  Override the SQLite path. Default: ~/.cadence/cadence.db
+  CADENCE_TZ       Override the timezone.   Default: system timezone
+
+Registering with Claude Code:
+  claude mcp add cadence --scope user -- npx -y @ofrusch/cadence
+`;
+
+async function dispatch(argv: string[]): Promise<void> {
+  const [cmd] = argv;
+
+  switch (cmd) {
+    case undefined:
+    case 'serve':
+      await runServer();
+      return;
+
+    case 'install-skill':
+      installSkill();
+      return;
+
+    case 'help':
+    case '--help':
+    case '-h':
+      console.log(HELP);
+      return;
+
+    default:
+      console.error(`unknown command: ${cmd}\n\n${HELP}`);
+      process.exit(2);
+  }
 }
 
-async function main() {
-  mkdirSync(dirname(config.dbPath), { recursive: true });
-  runMigrations(config.dbPath);
-
-  const userId = bootstrapUser();
-  const db = openDb(config.dbPath);
-
-  const server = new McpServer(
-    { name: 'cadence', version: '0.1.0' },
-    {
-      instructions:
-        "Cadence tracks the user's daily plan, completions, and learned work patterns. " +
-        'Always call cadence_get_today before cadence_start_day on the first interaction of a session. ' +
-        'Never call cadence_start_day more than once per local day.',
-    },
-  );
-
-  registerAllTools(server, { db, tz: config.tz, userId });
-
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
-  console.error(`cadence-server running on stdio (db=${config.dbPath}, tz=${config.tz})`);
-}
-
-main().catch((err) => {
-  console.error('cadence-server failed to start:', err);
+dispatch(process.argv.slice(2)).catch((err) => {
+  console.error('cadence-mcp failed:', err);
   process.exit(1);
 });

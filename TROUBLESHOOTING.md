@@ -1,5 +1,17 @@
 # Troubleshooting
 
+## "Slash commands aren't available in a new session"
+
+Claude Code only reads MCP registrations and slash-command files at session
+start. After running `claude mcp add` or `npx -y @ofrusch/cadence install-skill`,
+you must **open a fresh `claude` session** — restarting tabs isn't enough on
+all platforms. Verify with:
+
+```bash
+claude mcp list | grep cadence    # should show "✓ Connected"
+ls ~/.claude/commands             # should include plan-today.md, checkin.md, etc.
+```
+
 ## Claude Desktop doesn't see the MCP server
 
 Full-quit Claude Desktop (not just close the window — Cmd+Q on macOS) and
@@ -10,20 +22,20 @@ relaunch. Claude Desktop only re-reads MCP configs at full process start.
 ```bash
 cd /path/to/cadence
 pnpm install
-pnpm --filter @cadence/server build
+pnpm --filter @ofrusch/cadence build
 ```
 
 ## A `cadence_*` tool errors with "not implemented"
 
 That's expected. The scaffold ships stub handlers — implement the tool in
 `packages/server/src/tools/<tool_name>.ts` and rebuild (`pnpm --filter
-@cadence/server build`), then restart Claude Desktop.
+@ofrusch/cadence build`), then restart Claude Desktop.
 
 ## `seed` fails with "not implemented"
 
 Same situation: `packages/server/seed/seed.ts` is a stub. The install
 script warns and continues. Implement the seed script and re-run
-`pnpm --filter @cadence/server seed` when you want test data.
+`pnpm --filter @ofrusch/cadence seed` when you want test data.
 
 ## `cadence_start_day` returns the wrong date
 

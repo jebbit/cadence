@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { wrap, toolRegistrars, type ToolContext } from './registry.js';
+import { applyCarry } from './carry_over.js';
 
 const InputSchema = z.object({
   task_id: z.string(),
@@ -9,15 +10,10 @@ const InputSchema = z.object({
 
 type Input = z.infer<typeof InputSchema>;
 
-export function handleConfirmCarried(_ctx: ToolContext, _input: Input) {
-  // TODO(builder): implement against the spec at
-  //   docs/superpowers/specs/2026-05-14-cadence-daily-planner-design.md §3.3
-  // - Same mechanics as carry_over but signal payload includes
-  //   { triggered_by: 'forgotten_check_off_prompt' }
-  // - This lets the pattern extractor distinguish intentional defers from
-  //   silent forgetting — an important signal for procrastination patterns
-  // - Return the updated Task row
-  throw new Error('not implemented: cadence_confirm_carried');
+export function handleConfirmCarried(ctx: ToolContext, input: Input) {
+  return applyCarry(ctx, input.task_id, input.reason, {
+    triggered_by: 'forgotten_check_off_prompt',
+  });
 }
 
 export const register = (server: McpServer, ctx: ToolContext): void => {
