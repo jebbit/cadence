@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-05-21
+
+### Added
+
+- **Persistent user config at `~/.cadence/config.json`** (mode 0600). Jira
+  credentials live here when set via the new tools; env vars still take
+  precedence field-by-field. `CADENCE_CONFIG_PATH` lets tests/sandboxes
+  override the location.
+- **`cadence_set_jira_credentials({ base_url, email, token })`** — writes
+  the credentials atomically with 0600 permissions. Returns a masked
+  payload (token length only, never the value). Warns when env vars are
+  set and would override the file.
+- **`cadence_clear_jira_credentials()`** — drops just the Jira block.
+- **`cadence_status` now includes `config_path`** and a `source` field per
+  integration (`'env' | 'file' | 'none'`) so the agent can explain
+  precisely where credentials are coming from.
+- **`/cadence-setup` is now a conversational wizard** — it walks the user
+  through providing the three Jira fields and writes them via the new
+  tool. No `claude mcp remove` / re-register dance.
+
+### Changed
+
+- Jira hint messages now point users at `/cadence-setup` instead of env
+  vars (env vars still work for power users).
+
 ## [0.2.0] — 2026-05-21
 
 ### Changed (breaking)
@@ -63,6 +88,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vitest suite — 25 tests covering domain helpers, tool contracts, and
   start_day idempotency + forgotten-task suppression.
 
-[Unreleased]: https://github.com/ofrusch/cadence/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/ofrusch/cadence/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/ofrusch/cadence/releases/tag/v0.3.0
 [0.2.0]: https://github.com/ofrusch/cadence/releases/tag/v0.2.0
 [0.1.0]: https://github.com/ofrusch/cadence/releases/tag/v0.1.0

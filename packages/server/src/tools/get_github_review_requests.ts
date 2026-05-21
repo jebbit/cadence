@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { wrap, toolRegistrars, type ToolContext } from './registry.js';
 import { configured, unconfigured, type ExternalSourceResult } from './_external.js';
+import type { ConfigSource } from '../user_config.js';
 
 const InputSchema = z.object({});
 
@@ -29,24 +30,30 @@ type GhSearchRow = {
 const GH_HINT_INSTALL = 'Install the GitHub CLI: https://cli.github.com';
 const GH_HINT_AUTH = 'Authenticate with: gh auth login';
 
-export function checkGithubConfig(): { configured: boolean; missing: string[] } {
+export function checkGithubConfig(): {
+  configured: boolean;
+  missing: string[];
+  source: ConfigSource;
+} {
   // Escape hatch for tests — also useful if a user wants to suppress gh
   // shelling out without uninstalling it.
   if (process.env.CADENCE_DISABLE_GH === '1') {
-    return { configured: false, missing: [GH_HINT_INSTALL] };
+    return { configured: false, missing: [GH_HINT_INSTALL], source: 'none' };
   }
 
   const which = spawnSync('which', ['gh']);
   if (which.status !== 0) {
-    return { configured: false, missing: [GH_HINT_INSTALL] };
+    return { configured: false, missing: [GH_HINT_INSTALL], source: 'none' };
   }
 
   const auth = spawnSync('gh', ['auth', 'status'], { stdio: 'ignore' });
   if (auth.status !== 0) {
-    return { configured: false, missing: [GH_HINT_AUTH] };
+    return { configured: false, missing: [GH_HINT_AUTH], source: 'none' };
   }
 
-  return { configured: true, missing: [] };
+  // GitHub credentials live outside Cadence (in `gh`'s own state) — we treat
+  // the presence of an authed `gh` as the "env-equivalent" source.
+  return { configured: true, missing: [], source: 'env' };
 }
 
 export function handleGetGithubReviewRequests(): ExternalSourceResult<GithubItem> {

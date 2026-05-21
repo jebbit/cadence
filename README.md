@@ -69,40 +69,35 @@ Run `npx -y -p @ofrusch/cadence cadence-mcp install-skill` to install the slash 
 
 ## External integrations
 
+After installing, run `/cadence-setup` in a Claude session. It checks which
+integrations are wired up and walks you through fixing whichever ones aren't.
+
 ### GitHub — via `gh` CLI
 
 Cadence reads your review requests via the [GitHub CLI](https://cli.github.com).
-If `gh` isn't installed or isn't authenticated, the agent will mention it once
-and continue. To wire it up:
+Install `gh` and authenticate once:
 
 ```bash
 brew install gh   # or your platform's installer
 gh auth login
 ```
 
-Then in a Claude session, `/cadence-setup` will report ✓.
+No further config — `/cadence-setup` will report ✓.
 
 ### Jira — via REST + API token
 
-Set three env vars on the MCP server (pass them via the `env` field in the
-`claude mcp add` command, or your `claude_desktop_config.json`):
+Run `/cadence-setup` in any Claude session. The agent will prompt you for:
 
-| Env var | What |
-|---|---|
-| `CADENCE_JIRA_BASE_URL` | Your Atlassian site, e.g. `https://your-org.atlassian.net` |
-| `CADENCE_JIRA_EMAIL` | Your Atlassian account email |
-| `CADENCE_JIRA_TOKEN` | An API token from [id.atlassian.com](https://id.atlassian.com/manage-profile/security/api-tokens) |
+1. Your Atlassian site URL (e.g. `https://your-org.atlassian.net`)
+2. Your Atlassian email
+3. An API token from <https://id.atlassian.com/manage-profile/security/api-tokens>
 
-Re-register the MCP server with env vars to pass them through:
+Credentials are saved to `~/.cadence/config.json` with 0600 permissions and
+never echoed back. Run `/cadence-setup` again any time to update or verify.
 
-```bash
-claude mcp remove --scope user cadence
-claude mcp add cadence --scope user \
-  --env CADENCE_JIRA_BASE_URL=https://your-org.atlassian.net \
-  --env CADENCE_JIRA_EMAIL=you@example.com \
-  --env CADENCE_JIRA_TOKEN=YOUR-TOKEN \
-  -- npx -y @ofrusch/cadence
-```
+**Power-user alternative:** set `CADENCE_JIRA_BASE_URL`, `CADENCE_JIRA_EMAIL`,
+and `CADENCE_JIRA_TOKEN` as env vars when registering the MCP server. Env
+vars take precedence over the file.
 
 ### Slack — compose with the Slack MCP
 
@@ -115,17 +110,16 @@ claude mcp add slack --scope user -- npx -y @modelcontextprotocol/server-slack
 
 When both servers are loaded, Claude will use the Slack MCP to find threads
 that need follow-up and call `cadence_add_task` to add them to today's plan.
-The proactive snippet (in `~/.claude/CLAUDE.md`) tells the agent to do this.
 
 Cadence also acts proactively (via the injected CLAUDE.md snippet): it greets you on first message of a session if you have unresolved tasks, offers to check things off when you mention finishing work, and nudges you toward `/wrap-up` when you signal you're logging off.
 
 ## Tool reference
 
-The MCP server exposes 18 `cadence_*` tools. They split into five groups:
+The MCP server exposes 20 `cadence_*` tools. They split into five groups:
 
 ### Day lifecycle
 
-- **`cadence_start_day({ date? })`** → `{ date, carried_over, forgotten_check_offs, external_suggestions, user_patterns, yesterday_summary }`. Idempotent per local day.
+- **`cadence_start_day({ date? })`** → `{ date, carried_over, forgotten_check_offs, external_suggestions, unconfigured_sources, user_patterns, yesterday_summary }`. Idempotent per local day.
 - **`cadence_end_day({ notes? })`** → `{ date, completed, incomplete, new_patterns_recorded }`. Triggers the pattern extractor.
 
 ### Task CRUD
@@ -150,12 +144,14 @@ The MCP server exposes 18 `cadence_*` tools. They split into five groups:
 All return `{ configured: boolean, missing: string[], items: T[] }` so the
 agent can degrade gracefully when integrations aren't wired up.
 
-- `cadence_get_jira_assigned()` → items shape `{ key, title, priority, status }` (requires the Jira env vars; see [External integrations](#external-integrations))
+- `cadence_get_jira_assigned()` → items shape `{ key, title, priority, status }` (requires Jira credentials — run `/cadence-setup` or see [External integrations](#external-integrations))
 - `cadence_get_github_review_requests()` → items shape `{ repo, pr_number, title, author, age_hours, url }` (uses the `gh` CLI)
 
 ### Setup
 
-- `cadence_status()` → `{ sources: { github: {configured, missing[]}, jira: {configured, missing[]} }, notes: [] }` — used by the `/cadence-setup` slash command.
+- `cadence_status()` → `{ config_path, sources: { github, jira }, notes: [] }`. Each source reports `{ configured, missing[], source: 'env' | 'file' | 'none' }`. Used by `/cadence-setup`.
+- `cadence_set_jira_credentials({ base_url, email, token })` → writes Jira creds to `~/.cadence/config.json` (mode 0600). Token never echoed back.
+- `cadence_clear_jira_credentials()` → drops just the Jira block from the config file.
 
 ### Pattern surface
 
@@ -176,12 +172,26 @@ Patterns supersede earlier same-key ones rather than accumulating. `start_day` s
 
 ## Configuration
 
-All optional. Defaults work for most users.
+Cadence keeps state in two files under `~/.cadence/`:
+
+| Path | What |
+|---|---|
+| `~/.cadence/cadence.db` | SQLite database — tasks, patterns, signals. |
+| `~/.cadence/config.json` | Persistent integration credentials (Jira). Mode 0600. Written by `cadence_set_jira_credentials`. |
+
+Env vars (all optional):
 
 | Env var | Default | What |
 |---|---|---|
-| `CADENCE_DB_PATH` | `~/.cadence/cadence.db` | SQLite location. |
+| `CADENCE_DB_PATH` | `~/.cadence/cadence.db` | Override SQLite path. |
+| `CADENCE_CONFIG_PATH` | `~/.cadence/config.json` | Override config-file path. |
 | `CADENCE_TZ` | system timezone | IANA timezone for "today" semantics. |
+| `CADENCE_JIRA_BASE_URL` | (from `config.json`) | Override the Atlassian site URL. |
+| `CADENCE_JIRA_EMAIL` | (from `config.json`) | Override the Atlassian email. |
+| `CADENCE_JIRA_TOKEN` | (from `config.json`) | Override the Jira API token. |
+| `CADENCE_DISABLE_GH` | unset | Set to `1` to suppress the `gh` subprocess. |
+
+Env vars take precedence over the config file, field-by-field.
 
 ## Privacy
 
@@ -214,7 +224,7 @@ claude mcp remove --scope user cadence
 # Remove the snippet (manually):
 #   Open ~/.claude/CLAUDE.md and delete the <!-- BEGIN cadence --> / <!-- END cadence --> block
 # Remove the slash commands:
-rm ~/.claude/commands/{plan-today,checkin,checkoff,wrap-up}.md
+rm ~/.claude/commands/{plan-today,checkin,checkoff,wrap-up,cadence-setup}.md
 # Optionally drop the database:
 rm -rf ~/.cadence
 ```

@@ -60,22 +60,13 @@ it once and continue.
 
 ### Jira (REST + API token)
 
-Set three env vars on the MCP server:
+After install, run `/cadence-setup` in any Claude session. The agent prompts
+you for your Atlassian site URL, email, and an API token from
+[id.atlassian.com](https://id.atlassian.com/manage-profile/security/api-tokens),
+then writes them to `~/.cadence/config.json` (mode 0600). No shell required.
 
-| Env var | What |
-|---|---|
-| `CADENCE_JIRA_BASE_URL` | Your Atlassian site, e.g. `https://your-org.atlassian.net` |
-| `CADENCE_JIRA_EMAIL` | Your Atlassian account email |
-| `CADENCE_JIRA_TOKEN` | API token from [id.atlassian.com](https://id.atlassian.com/manage-profile/security/api-tokens) |
-
-```bash
-claude mcp remove --scope user cadence
-claude mcp add cadence --scope user \
-  --env CADENCE_JIRA_BASE_URL=https://your-org.atlassian.net \
-  --env CADENCE_JIRA_EMAIL=you@example.com \
-  --env CADENCE_JIRA_TOKEN=YOUR-TOKEN \
-  -- npx -y @ofrusch/cadence
-```
+**Power-user alternative:** pass `CADENCE_JIRA_BASE_URL`, `CADENCE_JIRA_EMAIL`,
+and `CADENCE_JIRA_TOKEN` as env vars when registering the MCP server.
 
 ### Slack — compose with the Slack MCP
 
@@ -93,14 +84,14 @@ Cadence also acts proactively (via the injected CLAUDE.md snippet): it greets yo
 
 ## Tools
 
-The MCP server exposes 18 `cadence_*` tools. Highlights:
+The MCP server exposes 20 `cadence_*` tools. Highlights:
 
-- **`cadence_start_day`** — idempotent per local day. Returns `carried_over`, `forgotten_check_offs`, `external_suggestions`, top patterns, and a yesterday summary.
+- **`cadence_start_day`** — idempotent per local day. Returns `carried_over`, `forgotten_check_offs`, `external_suggestions`, top patterns, a yesterday summary, and `unconfigured_sources`.
 - **`cadence_end_day`** — runs the pattern extractor; returns `new_patterns_recorded`.
 - **CRUD:** `add_task`, `check_off`, `carry_over`, `confirm_carried`, `confirm_completed`, `drop_task`, `update_task`.
 - **Queries:** `get_today`, `get_progress`, `get_velocity`, `search_tasks`.
 - **External (live):** `get_jira_assigned` (REST), `get_github_review_requests` (gh CLI). Both return `{ configured, missing, items }`.
-- **Setup:** `cadence_status` — reports which external integrations are wired up.
+- **Setup:** `cadence_status`, `cadence_set_jira_credentials`, `cadence_clear_jira_credentials` — drive the `/cadence-setup` conversational flow.
 - **Patterns:** `record_pattern`, `get_patterns`.
 
 Full tool reference and schemas: <https://github.com/ofrusch/cadence#tool-reference>.
@@ -117,10 +108,26 @@ Patterns supersede earlier same-key ones rather than accumulating. `start_day` s
 
 ## Configuration
 
+Cadence keeps state in two files under `~/.cadence/`:
+
+| Path | What |
+|---|---|
+| `~/.cadence/cadence.db` | SQLite database — tasks, patterns, signals. |
+| `~/.cadence/config.json` | Persistent integration credentials (Jira). Mode 0600. Written by `cadence_set_jira_credentials`. |
+
+Env vars (all optional):
+
 | Env var | Default | What |
 |---|---|---|
-| `CADENCE_DB_PATH` | `~/.cadence/cadence.db` | SQLite location. |
+| `CADENCE_DB_PATH` | `~/.cadence/cadence.db` | Override the SQLite path. |
+| `CADENCE_CONFIG_PATH` | `~/.cadence/config.json` | Override the config-file path. |
 | `CADENCE_TZ` | system timezone | IANA timezone for "today" semantics. |
+| `CADENCE_JIRA_BASE_URL` | (from config.json) | Override the Atlassian site URL. |
+| `CADENCE_JIRA_EMAIL` | (from config.json) | Override the Atlassian email. |
+| `CADENCE_JIRA_TOKEN` | (from config.json) | Override the Jira API token. |
+| `CADENCE_DISABLE_GH` | unset | Set to `1` to suppress the `gh` subprocess. |
+
+Env vars take precedence over the config file, field-by-field.
 
 ## Privacy
 
@@ -139,9 +146,9 @@ cadence-mcp help           Show usage.
 
 ```bash
 claude mcp remove --scope user cadence
-rm ~/.claude/commands/{plan-today,checkin,checkoff,wrap-up}.md
+rm ~/.claude/commands/{plan-today,checkin,checkoff,wrap-up,cadence-setup}.md
 # Then manually remove the <!-- BEGIN cadence --> block from ~/.claude/CLAUDE.md
-# Optionally drop the database:
+# Optionally drop the database + config:
 rm -rf ~/.cadence
 ```
 

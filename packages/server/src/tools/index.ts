@@ -7,6 +7,8 @@ export { toolRegistrars, wrap, type ToolContext, type ToolRegistrar } from './re
 // Tool imports — each file pushes its registrar onto toolRegistrars at module load.
 // These are listed alphabetically.
 import './add_task.js';
+import './cadence_clear_jira_credentials.js';
+import './cadence_set_jira_credentials.js';
 import './cadence_status.js';
 import './carry_over.js';
 import './check_off.js';

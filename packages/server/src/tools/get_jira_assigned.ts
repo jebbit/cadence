@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { wrap, toolRegistrars, type ToolContext } from './registry.js';
 import { configured, unconfigured, type ExternalSourceResult } from './_external.js';
+import { getJiraConfig, type ConfigSource } from '../user_config.js';
 
 const InputSchema = z.object({});
 
@@ -23,42 +24,13 @@ type JiraIssueRow = {
   };
 };
 
-const HINT_BASE = 'Set CADENCE_JIRA_BASE_URL (e.g. https://your-org.atlassian.net)';
-const HINT_EMAIL = 'Set CADENCE_JIRA_EMAIL to your Atlassian account email';
-const HINT_TOKEN =
-  'Set CADENCE_JIRA_TOKEN to an API token from https://id.atlassian.com/manage-profile/security/api-tokens';
-
-type JiraConfig = {
-  baseUrl: string;
-  email: string;
-  token: string;
-};
-
-export function readJiraConfig(): { config: JiraConfig | null; missing: string[] } {
-  const baseUrl = process.env.CADENCE_JIRA_BASE_URL;
-  const email = process.env.CADENCE_JIRA_EMAIL;
-  const token = process.env.CADENCE_JIRA_TOKEN;
-  const missing: string[] = [];
-
-  if (!baseUrl) missing.push(HINT_BASE);
-  if (!email) missing.push(HINT_EMAIL);
-  if (!token) missing.push(HINT_TOKEN);
-
-  if (missing.length > 0) return { config: null, missing };
-
-  return {
-    config: { baseUrl: baseUrl!.replace(/\/+$/, ''), email: email!, token: token! },
-    missing: [],
-  };
-}
-
-export function checkJiraConfig(): { configured: boolean; missing: string[] } {
-  const { missing } = readJiraConfig();
-  return { configured: missing.length === 0, missing };
+export function checkJiraConfig(): { configured: boolean; missing: string[]; source: ConfigSource } {
+  const { missing, source } = getJiraConfig();
+  return { configured: missing.length === 0, missing, source };
 }
 
 export async function handleGetJiraAssigned(): Promise<ExternalSourceResult<JiraItem>> {
-  const { config, missing } = readJiraConfig();
+  const { config, missing } = getJiraConfig();
   if (!config) return unconfigured(missing);
 
   const auth = Buffer.from(`${config.email}:${config.token}`).toString('base64');
@@ -79,7 +51,7 @@ export async function handleGetJiraAssigned(): Promise<ExternalSourceResult<Jira
 
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
-      return unconfigured(['Jira rejected the credentials. Re-check CADENCE_JIRA_EMAIL + CADENCE_JIRA_TOKEN.']);
+      return unconfigured(['Jira rejected the credentials. Re-run /cadence-setup to update them.']);
     }
 
     return unconfigured([`Jira returned HTTP ${response.status}`]);
@@ -107,7 +79,7 @@ export const register = (server: McpServer, _ctx: ToolContext): void => {
     'cadence_get_jira_assigned',
     {
       description:
-        'Returns Jira issues assigned to the user via the Atlassian REST API. Requires CADENCE_JIRA_BASE_URL, CADENCE_JIRA_EMAIL, and CADENCE_JIRA_TOKEN env vars. Returns { configured, missing, items } so the agent can surface setup hints when the integration is not wired up.',
+        'Returns Jira issues assigned to the user via the Atlassian REST API. Credentials come from ~/.cadence/config.json (set via cadence_set_jira_credentials or /cadence-setup) or from the CADENCE_JIRA_BASE_URL/EMAIL/TOKEN env vars. Returns { configured, missing, items } so the agent can surface setup hints when not wired up.',
       inputSchema: InputSchema,
     },
     async (_input: Input) => wrap(await handleGetJiraAssigned()),

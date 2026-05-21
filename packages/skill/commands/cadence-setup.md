@@ -1,22 +1,45 @@
 ---
-description: Cadence — check external integration status and walk through setup
+description: Cadence — check external integration status and walk through setup conversationally
 allowed-tools: mcp__cadence__*
 ---
 
-Help the user configure (or verify) Cadence's external integrations.
+Help the user configure (or verify) Cadence's external integrations. Drive
+the whole setup inside this conversation — don't ask the user to edit files
+or re-register the MCP server.
 
 1. Call `cadence_status`. Inspect the response.
 
-2. For each source under `sources`:
-   - If `configured: true`, report it tersely ("✓ GitHub is wired up").
-   - If `configured: false`, list each item in `missing` as a bullet so the
-     user knows exactly what to do next. Don't paraphrase — these strings
-     are written to be copy-pasteable.
+2. Summarize the status tersely. One line per source:
+   - `✓ GitHub` if `sources.github.configured` is true.
+   - `✗ GitHub — <first missing item>` otherwise.
+   - Same for Jira.
 
-3. Show any `notes` from the response (e.g. Slack guidance).
+3. For each `configured: false` source, walk the user through fixing it.
 
-4. Once anything was missing, offer to **verify** after the user makes
-   changes: "When you've done that, ask me to run `/cadence-setup` again."
+   **GitHub** can't be configured from inside Cadence — it relies on the
+   user's local `gh` CLI. Print the exact next steps:
+   - If `missing` mentions installing gh: tell them to run
+     `brew install gh` (or visit https://cli.github.com) then come back.
+   - If `missing` mentions authenticating: tell them to run
+     `gh auth login` then come back.
 
-Keep the output compact. No commentary about what Cadence is — assume the
-user already knows. The goal of this command is *actionability*.
+   **Jira** *can* be configured from here. Ask the user for, in this order:
+   1. their Atlassian site URL (e.g. `https://your-org.atlassian.net`),
+   2. their Atlassian email,
+   3. an API token from
+      <https://id.atlassian.com/manage-profile/security/api-tokens>.
+
+   Once you have all three, call `cadence_set_jira_credentials` with them.
+   Confirm tersely: "Saved — Jira's wired up. Try `/plan-today`." If the
+   response includes `warnings`, surface them.
+
+4. If the response had `notes` (e.g. the Slack composition note), pass them
+   through verbatim at the end.
+
+Style guidance:
+- Keep output compact. The user is here to fix things, not read.
+- Don't paraphrase the `missing` strings — they're written to be
+  copy-pasteable.
+- If a source is already configured, don't ask "anything else?" — just say
+  what was done and stop.
+- Never echo the Jira token back to the user.
