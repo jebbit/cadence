@@ -2,6 +2,7 @@
 import { runServer } from './server.js';
 import { installSkill } from './cli/install-skill.js';
 import { installDesktop, uninstallDesktop } from './cli/install-desktop.js';
+import { runDoctor } from './cli/doctor.js';
 
 const HELP = `cadence-mcp — Cadence personal daily planner
 
@@ -11,6 +12,7 @@ Usage:
   cadence-mcp install-skill       Install slash commands + inject CLAUDE.md snippet.
   cadence-mcp install-desktop     Register the server in Claude Desktop's config.
   cadence-mcp uninstall-desktop   Remove the Claude Desktop registration.
+  cadence-mcp doctor              Print a multi-section health/diagnostic report.
   cadence-mcp help                Show this message.
 
 Environment:
@@ -47,6 +49,10 @@ async function dispatch(argv: string[]): Promise<void> {
       process.exitCode = result.ok ? 0 : 1;
       return;
     }
+
+    case 'doctor':
+      await runDoctor();
+      return;
 
     case 'help':
     case '--help':

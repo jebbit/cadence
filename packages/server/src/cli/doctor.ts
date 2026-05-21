@@ -56,10 +56,17 @@ function checkClaudeCodeRegistration(): SectionLine {
   }
 
   const stdout = list.stdout ?? '';
+  const line = stdout.split('\n').find((l) => l.startsWith('cadence:'));
 
-  if (/^cadence:/m.test(stdout)) {
-    const line = stdout.split('\n').find((l) => l.startsWith('cadence:')) ?? '';
-    return { label: 'Claude Code', value: line.trim(), ok: true };
+  if (line) {
+    const trimmed = line.trim();
+    const connected = trimmed.includes('✓ Connected');
+
+    if (connected) {
+      return { label: 'Claude Code', value: trimmed, ok: true };
+    }
+
+    return { label: 'Claude Code', value: trimmed, ok: false };
   }
 
   return { label: 'Claude Code', value: 'not registered (run install.sh or claude mcp add cadence …)', ok: false };
