@@ -28,34 +28,38 @@ Cadence lives inside Claude Desktop and Claude Code. It tracks today's plan, pri
 
 ## Install
 
-Requires Node 20+ and the [Claude Code CLI](https://claude.com/claude-code).
+Requires Node 20+ and either [Claude Code](https://claude.com/claude-code) or
+[Claude Desktop](https://claude.ai/download).
 
 ```bash
-# 1. Register Cadence as an MCP server (user scope):
+curl -fsSL https://raw.githubusercontent.com/jebbit/cadence/main/install.sh | bash
+```
+
+That registers Cadence with whichever Claude clients you have installed, drops the
+slash commands into `~/.claude/commands/`, and injects the proactive-behavior
+snippet into `~/.claude/CLAUDE.md`. Restart Claude (`Cmd+Q`, then reopen). In any
+new session, type `/cadence-plan-today` to start.
+
+To verify everything's wired up, run:
+
+```bash
+npx -y -p @ofrusch/cadence cadence-mcp doctor
+```
+
+### Manual install
+
+If you'd rather not pipe a script to bash:
+
+```bash
+# Claude Code:
 claude mcp add cadence --scope user -- npx -y @ofrusch/cadence
 
-# 2. Install the slash commands + proactive-behavior snippet:
+# Claude Desktop:
+npx -y -p @ofrusch/cadence cadence-mcp install-desktop
+
+# Slash commands + CLAUDE.md snippet:
 npx -y -p @ofrusch/cadence cadence-mcp install-skill
 ```
-
-Restart Claude Code (`Cmd+Q`, then reopen). In any new session, type `/cadence-plan-today` to start — or just say hi, and Cadence will greet you about any forgotten check-offs from prior days.
-
-### Claude Desktop
-
-Edit `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) and add:
-
-```jsonc
-{
-  "mcpServers": {
-    "cadence": {
-      "command": "npx",
-      "args": ["-y", "@ofrusch/cadence"]
-    }
-  }
-}
-```
-
-Run `npx -y -p @ofrusch/cadence cadence-mcp install-skill` to install the slash commands and snippet, then full-quit (Cmd+Q) and relaunch Claude Desktop.
 
 ## Slash commands
 
