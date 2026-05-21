@@ -9,6 +9,8 @@ import { config } from '../config.js';
 import { type CadenceDb, initDb } from '../db/client.js';
 import { runMigrations } from '../db/migrate.js';
 import { days, tasks, taskSignals, userPatterns } from '../db/schema.js';
+import { checkGithubConfig } from '../tools/get_github_review_requests.js';
+import { getJiraConfig } from '../user_config.js';
 import { desktopConfigPath } from './desktop_config.js';
 import { formatReport, type Section, type SectionLine } from './doctor_format.js';
 
@@ -186,11 +188,89 @@ function databaseSection(): Section {
   return databaseSectionForTest(config.dbPath);
 }
 
+type IntegrationsOpts = { jiraTimeoutMs?: number };
+
+async function githubLine(): Promise<SectionLine> {
+  const status = checkGithubConfig();
+
+  if (status.configured) {
+    // gh auth status doesn't guarantee read:user scope — if the API call fails
+    // (e.g., scope missing), fall back to a generic 'authenticated' label.
+    const who = spawnSync('gh', ['api', 'user', '--jq', '.login'], { encoding: 'utf8' });
+    const user = who.status === 0 ? who.stdout.trim() : 'authenticated';
+
+    return { label: 'GitHub (gh)', value: `authenticated as @${user}`, ok: true };
+  }
+
+  return {
+    label: 'GitHub (gh)',
+    value: status.missing[0] ?? 'not configured',
+    ok: false,
+  };
+}
+
+async function jiraLine(timeoutMs: number): Promise<SectionLine> {
+  const { config: jiraConfig, missing } = getJiraConfig();
+
+  if (!jiraConfig) {
+    return { label: 'Jira', value: missing[0] ?? 'not configured', ok: false };
+  }
+
+  const auth = Buffer.from(`${jiraConfig.email}:${jiraConfig.token}`).toString('base64');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(`${jiraConfig.baseUrl}/rest/api/3/myself`, {
+      headers: { Authorization: `Basic ${auth}`, Accept: 'application/json' },
+      signal: controller.signal,
+    });
+
+    if (response.ok) {
+      return { label: 'Jira', value: `authenticated (${jiraConfig.baseUrl})`, ok: true };
+    }
+
+    return {
+      label: 'Jira',
+      value: `${response.status} from ${jiraConfig.baseUrl}/rest/api/3/myself`,
+      ok: false,
+    };
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') {
+      return { label: 'Jira', value: `timeout after ${timeoutMs}ms`, ok: false };
+    }
+
+    return { label: 'Jira', value: `network error: ${(err as Error).message}`, ok: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function integrationsSectionForTest(opts: IntegrationsOpts = {}): Promise<Section> {
+  const timeoutMs = opts.jiraTimeoutMs ?? 3000;
+  const [gh, jira] = await Promise.all([githubLine(), jiraLine(timeoutMs)]);
+
+  const lines = [gh, jira];
+  const anyOk = lines.some((l) => l.ok === true);
+  const allOk = lines.every((l) => l.ok === true);
+
+  return {
+    name: 'Integrations',
+    status: allOk ? 'ok' : anyOk ? 'warn' : 'fail',
+    lines,
+  };
+}
+
+async function integrationsSection(): Promise<Section> {
+  return integrationsSectionForTest();
+}
+
 export async function runDoctor(): Promise<void> {
   const sections: Section[] = [
     environmentSection(),
     registrationSection(),
     databaseSection(),
+    await integrationsSection(),
   ];
 
   process.stdout.write(formatReport(sections));
