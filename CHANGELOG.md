@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-05-21
+
+### Added
+
+- **`install.sh` — a one-line installer** at
+  `https://raw.githubusercontent.com/jebbit/cadence/main/install.sh`. Detects
+  Node, Claude Code, and Claude Desktop; registers Cadence with whichever
+  clients are present; installs slash commands and the CLAUDE.md snippet.
+- **`cadence-mcp install-desktop`** — registers Cadence in Claude Desktop's
+  JSON config atomically and idempotently. Replaces the hand-edit-JSON step
+  the README used to require.
+- **`cadence-mcp uninstall-desktop`** — paired remover.
+- **`cadence-mcp doctor`** — diagnostic report covering Node + package
+  versions, MCP registration (Claude Code + Desktop), DB row counts and
+  last activity, and live integration probes for GitHub (`gh auth status`)
+  and Jira (`/rest/api/3/myself`, 3-second timeout).
+- **`CADENCE_DESKTOP_CONFIG_PATH` env var** to sandbox the Desktop config
+  location (used by tests).
+
+### Changed
+
+- README install section collapses to the one-liner. Manual two-step npx
+  flow stays documented as the alternative.
+- All `github.com/ofrusch/cadence` URL references → `github.com/jebbit/cadence`.
+  The npm package name `@ofrusch/cadence` is unchanged.
+
 ## [0.4.1] — 2026-05-21
 
 ### Changed (breaking for existing users)
@@ -141,7 +167,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vitest suite — 25 tests covering domain helpers, tool contracts, and
   start_day idempotency + forgotten-task suppression.
 
-[Unreleased]: https://github.com/jebbit/cadence/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/jebbit/cadence/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/jebbit/cadence/releases/tag/v0.5.0
 [0.4.1]: https://github.com/jebbit/cadence/releases/tag/v0.4.1
 [0.4.0]: https://github.com/jebbit/cadence/releases/tag/v0.4.0
 [0.3.1]: https://github.com/jebbit/cadence/releases/tag/v0.3.1
