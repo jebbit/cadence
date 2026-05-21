@@ -1,9 +1,14 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { platform, arch } from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { count, desc, eq } from 'drizzle-orm';
 
+import { config } from '../config.js';
+import { type CadenceDb, initDb } from '../db/client.js';
+import { runMigrations } from '../db/migrate.js';
+import { days, tasks, taskSignals, userPatterns } from '../db/schema.js';
 import { desktopConfigPath } from './desktop_config.js';
 import { formatReport, type Section, type SectionLine } from './doctor_format.js';
 
@@ -97,8 +102,96 @@ function registrationSection(): Section {
   };
 }
 
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function lastActivity(db: CadenceDb): string | null {
+  try {
+    const lastSignal = db
+      .select({ at: taskSignals.recordedAt })
+      .from(taskSignals)
+      .orderBy(desc(taskSignals.recordedAt))
+      .limit(1)
+      .get();
+
+    const lastDone = db
+      .select({ at: tasks.doneAt })
+      .from(tasks)
+      .where(eq(tasks.status, 'done'))
+      .orderBy(desc(tasks.doneAt))
+      .limit(1)
+      .get();
+
+    const candidates = [lastSignal?.at, lastDone?.at].filter(Boolean) as string[];
+
+    if (candidates.length === 0) return null;
+
+    candidates.sort();
+    return candidates[candidates.length - 1]!;
+  } catch {
+    return null;
+  }
+}
+
+export function databaseSectionForTest(dbPath: string): Section {
+  if (!existsSync(dbPath)) {
+    return {
+      name: 'Database',
+      status: 'warn',
+      lines: [{ label: 'Path', value: `${dbPath} (missing — will be created on first run)`, ok: false }],
+    };
+  }
+
+  try {
+    const stat = statSync(dbPath);
+    runMigrations(dbPath);
+    const db = initDb(dbPath);
+
+    const taskCount = db.select({ n: count() }).from(tasks).get()?.n ?? 0;
+    const dayCount = db.select({ n: count() }).from(days).get()?.n ?? 0;
+    const patternCount = db.select({ n: count() }).from(userPatterns).get()?.n ?? 0;
+    const signalCount = db.select({ n: count() }).from(taskSignals).get()?.n ?? 0;
+
+    const activity = lastActivity(db);
+
+    const lines: SectionLine[] = [
+      { label: 'Path', value: dbPath, ok: true },
+      { label: 'Size', value: formatBytes(stat.size) },
+      {
+        label: 'Counts',
+        value:
+          `${taskCount} task${taskCount === 1 ? '' : 's'}, ` +
+          `${dayCount} day${dayCount === 1 ? '' : 's'}, ` +
+          `${patternCount} pattern${patternCount === 1 ? '' : 's'}, ` +
+          `${signalCount} signal${signalCount === 1 ? '' : 's'}`,
+      },
+      { label: 'Last activity', value: activity ?? 'no activity recorded yet' },
+    ];
+
+    return { name: 'Database', status: 'ok', lines };
+  } catch (err) {
+    return {
+      name: 'Database',
+      status: 'fail',
+      lines: [{ label: 'Path', value: `${dbPath} (error: ${(err as Error).message})`, ok: false }],
+    };
+  }
+}
+
+function databaseSection(): Section {
+  return databaseSectionForTest(config.dbPath);
+}
+
 export async function runDoctor(): Promise<void> {
-  const sections: Section[] = [environmentSection(), registrationSection()];
+  const sections: Section[] = [
+    environmentSection(),
+    registrationSection(),
+    databaseSection(),
+  ];
 
   process.stdout.write(formatReport(sections));
 }
