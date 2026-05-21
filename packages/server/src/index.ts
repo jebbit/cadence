@@ -1,23 +1,26 @@
 #!/usr/bin/env node
 import { runServer } from './server.js';
 import { installSkill } from './cli/install-skill.js';
+import { installDesktop, uninstallDesktop } from './cli/install-desktop.js';
 
 const HELP = `cadence-mcp — Cadence personal daily planner
 
 Usage:
-  cadence-mcp                Run the MCP server over stdio (default).
-  cadence-mcp serve          Same as above.
-  cadence-mcp install-skill  Install slash commands and inject the
-                             proactive-behavior snippet into ~/.claude/CLAUDE.md.
-  cadence-mcp help           Show this message.
+  cadence-mcp                     Run the MCP server over stdio (default).
+  cadence-mcp serve               Same as above.
+  cadence-mcp install-skill       Install slash commands + inject CLAUDE.md snippet.
+  cadence-mcp install-desktop     Register the server in Claude Desktop's config.
+  cadence-mcp uninstall-desktop   Remove the Claude Desktop registration.
+  cadence-mcp help                Show this message.
 
 Environment:
-  CADENCE_DB_PATH  Override the SQLite path. Default: ~/.cadence/cadence.db
-  CADENCE_TZ       Override the timezone.   Default: system timezone
+  CADENCE_DB_PATH               Override the SQLite path. Default: ~/.cadence/cadence.db
+  CADENCE_CONFIG_PATH           Override the integration-credentials file.
+  CADENCE_DESKTOP_CONFIG_PATH   Override the Claude Desktop config path (tests).
+  CADENCE_TZ                    Override the timezone. Default: system timezone
 
-Registering with Claude Code:
-  claude mcp add cadence --scope user -- npx -y @ofrusch/cadence
-  npx -y -p @ofrusch/cadence cadence-mcp install-skill
+One-line install:
+  curl -fsSL https://raw.githubusercontent.com/jebbit/cadence/main/install.sh | bash
 `;
 
 async function dispatch(argv: string[]): Promise<void> {
@@ -32,6 +35,18 @@ async function dispatch(argv: string[]): Promise<void> {
     case 'install-skill':
       installSkill();
       return;
+
+    case 'install-desktop': {
+      const result = installDesktop();
+      process.exitCode = result.ok ? 0 : 1;
+      return;
+    }
+
+    case 'uninstall-desktop': {
+      const result = uninstallDesktop();
+      process.exitCode = result.ok ? 0 : 1;
+      return;
+    }
 
     case 'help':
     case '--help':
