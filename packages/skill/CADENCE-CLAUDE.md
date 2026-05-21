@@ -110,9 +110,10 @@ provides about how the day went.
 
 ### Slash commands the user can invoke directly
 
-If the user types `/checkin`, `/checkoff`, `/plan-today`, `/wrap-up`, or
-`/cadence-setup`, the Cadence skill takes over. You don't need to do anything
-special — the skill's instructions will tell you what to call.
+If the user types `/cadence-checkin`, `/cadence-checkoff`, `/cadence-plan-today`,
+`/cadence-wrap-up`, or `/cadence-setup`, the Cadence skill takes over. You don't
+need to do anything special — the skill's instructions will tell you what to
+call.
 
 ### When in doubt
 

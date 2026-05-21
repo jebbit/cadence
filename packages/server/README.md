@@ -21,7 +21,7 @@ claude mcp add cadence --scope user -- npx -y @ofrusch/cadence
 npx -y -p @ofrusch/cadence cadence-mcp install-skill
 ```
 
-Restart Claude Code (`Cmd+Q`, then reopen). In any new session, type `/plan-today` to start — or just say hi, and Cadence will greet you about any forgotten check-offs from prior days.
+Restart Claude Code (`Cmd+Q`, then reopen). In any new session, type `/cadence-plan-today` to start — or just say hi, and Cadence will greet you about any forgotten check-offs from prior days.
 
 ### Claude Desktop
 
@@ -44,10 +44,10 @@ Run `npx -y -p @ofrusch/cadence cadence-mcp install-skill` to install the slash 
 
 | Command | What it does |
 |---|---|
-| `/plan-today` | Interactive start-of-day flow. Surfaces forgotten check-offs, carryovers, and live external suggestions. |
-| `/checkin` | 3-line progress summary with a pace heuristic. |
-| `/checkoff <task>` | Mark a planned task done by fuzzy match. |
-| `/wrap-up` | End-of-day reflection. Runs the pattern extractor. |
+| `/cadence-plan-today` | Interactive start-of-day flow. Surfaces forgotten check-offs, carryovers, and live external suggestions. |
+| `/cadence-checkin` | 3-line progress summary with a pace heuristic. |
+| `/cadence-checkoff <task>` | Mark a planned task done by fuzzy match. |
+| `/cadence-wrap-up` | End-of-day reflection. Runs the pattern extractor. |
 | `/cadence-setup` | Check which external integrations are wired up and walk through fixing any that aren't. |
 
 ## External integrations
@@ -104,7 +104,7 @@ When any of these are loaded, Claude does two things:
    `cadence_record_cross_reference`. The user sees a single summary
    ("'finish OIDC migration' came up in 2 emails and your 2pm meeting").
 
-Cadence also acts proactively (via the injected CLAUDE.md snippet): it greets you on first message of a session if you have unresolved tasks, offers to check things off when you mention finishing work, and nudges you toward `/wrap-up` when you signal you're logging off.
+Cadence also acts proactively (via the injected CLAUDE.md snippet): it greets you on first message of a session if you have unresolved tasks, offers to check things off when you mention finishing work, and nudges you toward `/cadence-wrap-up` when you signal you're logging off.
 
 ## Tools
 
@@ -171,7 +171,7 @@ cadence-mcp help           Show usage.
 
 ```bash
 claude mcp remove --scope user cadence
-rm ~/.claude/commands/{plan-today,checkin,checkoff,wrap-up,cadence-setup}.md
+rm ~/.claude/commands/cadence-{plan-today,checkin,checkoff,wrap-up,setup}.md
 # Then manually remove the <!-- BEGIN cadence --> block from ~/.claude/CLAUDE.md
 # Optionally drop the database + config:
 rm -rf ~/.cadence

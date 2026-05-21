@@ -21,7 +21,7 @@ run `install.sh` in this directory.
 The most useful files to edit during the hackathon:
 
 1. `CADENCE-CLAUDE.md` — when the agent is too noisy or missing prompts
-2. `commands/plan-today.md` — the flow most worth tuning by observation
-3. `commands/wrap-up.md` — same
+2. `commands/cadence-plan-today.md` — the flow most worth tuning by observation
+3. `commands/cadence-wrap-up.md` — same
 
 After editing, restart Claude Desktop / Claude Code to pick up changes.

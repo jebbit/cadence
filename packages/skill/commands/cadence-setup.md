@@ -45,7 +45,7 @@ or re-register the MCP server.
       <https://id.atlassian.com/manage-profile/security/api-tokens>.
 
    Once you have all three, call `cadence_set_jira_credentials` with them.
-   Confirm tersely: "Saved — Jira's wired up. Try `/plan-today`." If the
+   Confirm tersely: "Saved — Jira's wired up. Try `/cadence-plan-today`." If the
    response includes `warnings`, surface them.
 
 4. If the response had `notes` (e.g. the Slack composition note), pass them

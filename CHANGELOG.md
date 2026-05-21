@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] — 2026-05-21
+
+### Changed (breaking for existing users)
+
+- **All slash commands now carry the `cadence-` prefix** for namespacing
+  consistency with `/cadence-setup`:
+  - `/plan-today` → `/cadence-plan-today`
+  - `/checkin`    → `/cadence-checkin`
+  - `/checkoff`   → `/cadence-checkoff`
+  - `/wrap-up`    → `/cadence-wrap-up`
+- `install-skill` now removes the old unprefixed `.md` files from
+  `~/.claude/commands/` during install, so upgraders don't end up with
+  both old and new commands.
+- CLAUDE.md snippet, SKILL.md, README tables, and all internal references
+  updated to use the new names. The next `install-skill` run will refresh
+  the snippet in place.
+
 ## [0.4.0] — 2026-05-21
 
 ### Added
@@ -124,7 +141,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vitest suite — 25 tests covering domain helpers, tool contracts, and
   start_day idempotency + forgotten-task suppression.
 
-[Unreleased]: https://github.com/ofrusch/cadence/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/ofrusch/cadence/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/ofrusch/cadence/releases/tag/v0.4.1
 [0.4.0]: https://github.com/ofrusch/cadence/releases/tag/v0.4.0
 [0.3.1]: https://github.com/ofrusch/cadence/releases/tag/v0.3.1
 [0.3.0]: https://github.com/ofrusch/cadence/releases/tag/v0.3.0

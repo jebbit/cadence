@@ -57,7 +57,7 @@ export const register = (server: McpServer, ctx: ToolContext): void => {
     'cadence_get_progress',
     {
       description:
-        "Returns today's tasks bucketed by status (done / in_progress / planned) plus a pace_note heuristic ('on track', 'running behind', etc.). Used by the /checkin slash command.",
+        "Returns today's tasks bucketed by status (done / in_progress / planned) plus a pace_note heuristic ('on track', 'running behind', etc.). Used by the /cadence-checkin slash command.",
       inputSchema: InputSchema,
     },
     async (input) => wrap(handleGetProgress(ctx, input)),

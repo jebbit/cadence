@@ -38,8 +38,16 @@ else
   echo "Cadence: appended block to $TARGET"
 fi
 
-# 2) Install slash commands into ~/.claude/commands/ so Claude Code can see them.
-#    Each plan-today.md becomes /plan-today, etc.
+# 2) Remove pre-0.4.1 unprefixed command files (renamed to cadence-*).
+for name in checkin.md checkoff.md plan-today.md wrap-up.md; do
+  if [[ -f "$COMMANDS_DST/$name" ]]; then
+    rm "$COMMANDS_DST/$name"
+    echo "Cadence: removed legacy /$(basename "$name" .md) (renamed to /cadence-$(basename "$name" .md))"
+  fi
+done
+
+# 3) Install slash commands into ~/.claude/commands/ so Claude Code can see them.
+#    Each cadence-plan-today.md becomes /cadence-plan-today, etc.
 for f in "$COMMANDS_SRC"/*.md; do
   [[ -e "$f" ]] || continue
   name="$(basename "$f")"

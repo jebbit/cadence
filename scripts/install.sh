@@ -56,7 +56,7 @@ cat <<EOF
   Server entry: $SERVER_ENTRY
 
 Restart Claude Desktop and any open \`claude\` sessions, then try:
-  /plan-today
+  /cadence-plan-today
 or just open a new session and Cadence will greet you about any forgotten tasks.
 
 NOTE: this is a scaffold. The MCP tools are stubs that throw 'not implemented'

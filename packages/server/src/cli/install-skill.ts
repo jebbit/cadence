@@ -1,10 +1,17 @@
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 
 const BEGIN = '<!-- BEGIN cadence -->';
 const END = '<!-- END cadence -->';
+
+/**
+ * Slash command files shipped by pre-0.4.1 versions of Cadence, before the
+ * `cadence-` prefix convention. Cleaned up on install so upgraders don't end
+ * up with both the old and the new commands.
+ */
+const LEGACY_COMMAND_FILES = ['checkin.md', 'checkoff.md', 'plan-today.md', 'wrap-up.md'];
 
 function bundledSkillRoot(): string {
   // dist/cli/install-skill.js → ../../skill/
@@ -42,6 +49,16 @@ function injectSnippet(targetPath: string, snippetPath: string): void {
   console.log(`Cadence: refreshed snippet in ${targetPath}`);
 }
 
+function removeLegacyCommands(commandsDst: string): void {
+  LEGACY_COMMAND_FILES.forEach((name) => {
+    const path = join(commandsDst, name);
+    if (!existsSync(path)) return;
+
+    rmSync(path);
+    console.log(`Cadence: removed legacy /${name.replace(/\.md$/, '')} (renamed to /cadence-${name.replace(/\.md$/, '')})`);
+  });
+}
+
 function copyCommands(commandsSrc: string, commandsDst: string): void {
   mkdirSync(commandsDst, { recursive: true });
 
@@ -64,7 +81,10 @@ export function installSkill(): void {
   const claudeHome = join(homedir(), '.claude');
 
   injectSnippet(join(claudeHome, 'CLAUDE.md'), join(root, 'CADENCE-CLAUDE.md'));
-  copyCommands(join(root, 'commands'), join(claudeHome, 'commands'));
+
+  const commandsDst = join(claudeHome, 'commands');
+  removeLegacyCommands(commandsDst);
+  copyCommands(join(root, 'commands'), commandsDst);
 
   console.log('Done. Restart Claude Code / Claude Desktop to pick up the change.');
 }
