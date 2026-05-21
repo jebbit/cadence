@@ -18,7 +18,25 @@ export type TestEnv = {
   tz: string;
 };
 
+/**
+ * Ensures external integrations report `configured: false` during tests
+ * so we never hit the real Jira API or `gh` binary. Each call wipes the
+ * Jira env vars; the `gh` CLI check still runs in subprocess but its
+ * absence (or presence) doesn't matter — tests assert on the items list,
+ * which is empty in the unconfigured case.
+ */
+function neutralizeExternalSources(): void {
+  delete process.env.CADENCE_JIRA_BASE_URL;
+  delete process.env.CADENCE_JIRA_EMAIL;
+  delete process.env.CADENCE_JIRA_TOKEN;
+  // Force the GitHub check to fail fast — PATH override would also work,
+  // but blanking it avoids touching other tests in the same process.
+  process.env.CADENCE_DISABLE_GH = '1';
+}
+
 export function makeTestEnv(tz = 'UTC'): TestEnv {
+  neutralizeExternalSources();
+
   const sqlite = new Database(':memory:');
   sqlite.pragma('foreign_keys = ON');
 

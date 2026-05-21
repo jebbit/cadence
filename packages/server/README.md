@@ -44,10 +44,50 @@ Run `npx -y -p @ofrusch/cadence cadence-mcp install-skill` to install the slash 
 
 | Command | What it does |
 |---|---|
-| `/plan-today` | Interactive start-of-day flow. Surfaces forgotten check-offs, carryovers, and external suggestions. |
+| `/plan-today` | Interactive start-of-day flow. Surfaces forgotten check-offs, carryovers, and live external suggestions. |
 | `/checkin` | 3-line progress summary with a pace heuristic. |
 | `/checkoff <task>` | Mark a planned task done by fuzzy match. |
 | `/wrap-up` | End-of-day reflection. Runs the pattern extractor. |
+| `/cadence-setup` | Check which external integrations are wired up and walk through fixing any that aren't. |
+
+## External integrations
+
+### GitHub (`gh` CLI)
+
+Cadence reads review requests via the [GitHub CLI](https://cli.github.com).
+Install `gh` and run `gh auth login`. If unavailable, the agent will mention
+it once and continue.
+
+### Jira (REST + API token)
+
+Set three env vars on the MCP server:
+
+| Env var | What |
+|---|---|
+| `CADENCE_JIRA_BASE_URL` | Your Atlassian site, e.g. `https://your-org.atlassian.net` |
+| `CADENCE_JIRA_EMAIL` | Your Atlassian account email |
+| `CADENCE_JIRA_TOKEN` | API token from [id.atlassian.com](https://id.atlassian.com/manage-profile/security/api-tokens) |
+
+```bash
+claude mcp remove --scope user cadence
+claude mcp add cadence --scope user \
+  --env CADENCE_JIRA_BASE_URL=https://your-org.atlassian.net \
+  --env CADENCE_JIRA_EMAIL=you@example.com \
+  --env CADENCE_JIRA_TOKEN=YOUR-TOKEN \
+  -- npx -y @ofrusch/cadence
+```
+
+### Slack — compose with the Slack MCP
+
+Cadence intentionally doesn't ship a Slack integration. Add Anthropic's
+reference Slack MCP alongside Cadence:
+
+```bash
+claude mcp add slack --scope user -- npx -y @modelcontextprotocol/server-slack
+```
+
+The agent will use Slack's tools to find followups and call
+`cadence_add_task` to add them to today's plan.
 
 Cadence also acts proactively (via the injected CLAUDE.md snippet): it greets you on first message of a session if you have unresolved tasks, offers to check things off when you mention finishing work, and nudges you toward `/wrap-up` when you signal you're logging off.
 
@@ -59,7 +99,8 @@ The MCP server exposes 18 `cadence_*` tools. Highlights:
 - **`cadence_end_day`** — runs the pattern extractor; returns `new_patterns_recorded`.
 - **CRUD:** `add_task`, `check_off`, `carry_over`, `confirm_carried`, `confirm_completed`, `drop_task`, `update_task`.
 - **Queries:** `get_today`, `get_progress`, `get_velocity`, `search_tasks`.
-- **External (fixture-backed):** `get_jira_assigned`, `get_slack_followups`, `get_github_review_requests`.
+- **External (live):** `get_jira_assigned` (REST), `get_github_review_requests` (gh CLI). Both return `{ configured, missing, items }`.
+- **Setup:** `cadence_status` — reports which external integrations are wired up.
 - **Patterns:** `record_pattern`, `get_patterns`.
 
 Full tool reference and schemas: <https://github.com/ofrusch/cadence#tool-reference>.

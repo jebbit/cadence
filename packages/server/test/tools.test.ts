@@ -14,6 +14,7 @@ import { handleSearchTasks } from '../src/tools/search_tasks.js';
 import { handleGetVelocity } from '../src/tools/get_velocity.js';
 import { handleRecordPattern } from '../src/tools/record_pattern.js';
 import { handleGetPatterns } from '../src/tools/get_patterns.js';
+import { handleCadenceStatus } from '../src/tools/cadence_status.js';
 
 let env: TestEnv;
 
@@ -139,6 +140,17 @@ describe('get_velocity', () => {
 
     expect(v.by_group?.jira?.planned).toBe(1);
     expect(v.by_group?.github?.planned).toBe(1);
+  });
+});
+
+describe('cadence_status', () => {
+  it('reports both sources as unconfigured when nothing is wired up', () => {
+    const result = handleCadenceStatus(env, {});
+
+    expect(result.sources.github.configured).toBe(false);
+    expect(result.sources.jira.configured).toBe(false);
+    expect(result.sources.jira.missing.length).toBeGreaterThan(0);
+    expect(result.notes.length).toBeGreaterThan(0);
   });
 });
 

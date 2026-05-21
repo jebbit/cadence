@@ -18,9 +18,9 @@ beforeEach(() => {
 });
 
 describe('start_day idempotency (§3.8)', () => {
-  it('does not duplicate the day row or reset started_at', () => {
-    const a = handleStartDay(env, {});
-    const b = handleStartDay(env, {});
+  it('does not duplicate the day row or reset started_at', async () => {
+    const a = await handleStartDay(env, {});
+    const b = await handleStartDay(env, {});
 
     expect(a.date).toBe(b.date);
 
@@ -36,7 +36,7 @@ describe('start_day idempotency (§3.8)', () => {
 });
 
 describe('forgotten_check_offs (§3.2 + §3.8 suppression)', () => {
-  it('surfaces a stale planned task from a prior day on first start_day', () => {
+  it('surfaces a stale planned task from a prior day on first start_day', async () => {
     const today = todayInTz(env.tz);
     const yesterday = daysAgo(today, 1);
     const yDay = ensureDay(env.userId, yesterday);
@@ -55,40 +55,50 @@ describe('forgotten_check_offs (§3.2 + §3.8 suppression)', () => {
       })
       .run();
 
-    const first = handleStartDay(env, {});
+    const first = await handleStartDay(env, {});
     expect(first.forgotten_check_offs).toHaveLength(1);
 
     // Second call within the 6-hour window must suppress it.
-    const second = handleStartDay(env, {});
+    const second = await handleStartDay(env, {});
     expect(second.forgotten_check_offs).toHaveLength(0);
 
     // Suppression row should exist.
-    const supp = env.db
-      .select()
-      .from(forgottenSuppression)
-      .all();
+    const supp = env.db.select().from(forgottenSuppression).all();
     expect(supp).toHaveLength(1);
   });
 
-  it('classifies tasks with a recent carry reason as carried_over, not forgotten', () => {
+  it('classifies tasks with a recent carry reason as carried_over, not forgotten', async () => {
     const today = todayInTz(env.tz);
 
     const t = handleAddTask(env, { text: 'will-carry' });
     handleCarryOver(env, { task_id: t!.id, reason: 'no time' });
 
-    // Now the task lives on tomorrow's day. Move clock-forward by re-issuing
-    // start_day with an explicit `date` of tomorrow.
     const tomorrow = daysAgo(today, -1);
-    const result = handleStartDay(env, { date: tomorrow });
+    const result = await handleStartDay(env, { date: tomorrow });
 
     expect(result.carried_over).toHaveLength(1);
     expect(result.forgotten_check_offs).toHaveLength(0);
   });
 });
 
+describe('unconfigured_sources', () => {
+  it('reports github + jira as unconfigured when no env vars / gh are set', async () => {
+    const result = await handleStartDay(env, {});
+
+    const sources = result.unconfigured_sources.map((s) => s.source).sort();
+    expect(sources).toEqual(['github', 'jira']);
+
+    const jira = result.unconfigured_sources.find((s) => s.source === 'jira');
+    expect(jira?.missing.length).toBeGreaterThan(0);
+    expect(jira?.missing[0]).toMatch(/CADENCE_JIRA_BASE_URL/);
+
+    expect(result.external_suggestions).toHaveLength(0);
+  });
+});
+
 describe('end_day', () => {
-  it('marks the day ended and returns bucketed results', () => {
-    handleStartDay(env, {});
+  it('marks the day ended and returns bucketed results', async () => {
+    await handleStartDay(env, {});
     const t = handleAddTask(env, { text: 'task' });
     const result = handleEndDay(env, { notes: 'good day' });
 

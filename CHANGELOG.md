@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-05-21
+
+### Changed (breaking)
+
+- **External source tool return shape.** `cadence_get_jira_assigned` and
+  `cadence_get_github_review_requests` now return
+  `{ configured: boolean, missing: string[], items: T[] }` instead of a
+  bare array. Callers must read `.items`. Lets the agent degrade
+  gracefully when integrations aren't wired up.
+- **`cadence_start_day` response shape.** Adds `unconfigured_sources: []`
+  so the agent can surface "you haven't set up Jira yet" once per session.
+- **Removed `cadence_get_slack_followups`.** Cadence no longer ships a
+  Slack stub. If you want Slack-driven planning, add a Slack MCP server
+  (e.g. `@modelcontextprotocol/server-slack`) alongside Cadence — the
+  agent will compose them with `cadence_add_task` automatically. The
+  proactive snippet now instructs the agent to do this.
+- **Dropped the fixtures directory from the package.** Both remaining
+  external tools now hit live APIs.
+
+### Added
+
+- **Real GitHub integration** via the `gh` CLI. Uses
+  `gh search prs --review-requested @me`. Falls back to
+  `configured: false` with actionable hints when `gh` is missing or
+  unauthed.
+- **Real Jira integration** via the Atlassian REST API. Requires
+  `CADENCE_JIRA_BASE_URL`, `CADENCE_JIRA_EMAIL`, and `CADENCE_JIRA_TOKEN`
+  env vars. Hits `/rest/api/3/search/jql` with `assignee = currentUser()
+  AND statusCategory != Done`.
+- **`cadence_status` tool** — aggregates the `configured` state of every
+  external integration plus composition notes (e.g. about Slack MCP).
+- **`/cadence-setup` slash command** that walks the user through
+  whichever integrations need wiring up.
+- `CADENCE_DISABLE_GH=1` env var to suppress the `gh` subprocess
+  (useful for tests).
+
 ## [0.1.0] — 2026-05-19
 
 ### Added
@@ -27,5 +63,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vitest suite — 25 tests covering domain helpers, tool contracts, and
   start_day idempotency + forgotten-task suppression.
 
-[Unreleased]: https://github.com/ofrusch/cadence/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/ofrusch/cadence/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/ofrusch/cadence/releases/tag/v0.2.0
 [0.1.0]: https://github.com/ofrusch/cadence/releases/tag/v0.1.0

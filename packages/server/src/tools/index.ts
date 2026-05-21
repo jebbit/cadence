@@ -7,6 +7,7 @@ export { toolRegistrars, wrap, type ToolContext, type ToolRegistrar } from './re
 // Tool imports — each file pushes its registrar onto toolRegistrars at module load.
 // These are listed alphabetically.
 import './add_task.js';
+import './cadence_status.js';
 import './carry_over.js';
 import './check_off.js';
 import './confirm_carried.js';
@@ -17,7 +18,6 @@ import './get_github_review_requests.js';
 import './get_jira_assigned.js';
 import './get_patterns.js';
 import './get_progress.js';
-import './get_slack_followups.js';
 import './get_today.js';
 import './get_velocity.js';
 import './record_pattern.js';

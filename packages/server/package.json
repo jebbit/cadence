@@ -1,6 +1,6 @@
 {
   "name": "@ofrusch/cadence",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Cadence — a velocity-aware daily-planner MCP server for Claude. Learns how much you actually get done in a day, so it can plan smarter ones over time.",
   "type": "module",
   "bin": {
@@ -8,7 +8,6 @@
   },
   "files": [
     "dist",
-    "fixtures",
     "skill",
     "README.md",
     "LICENSE",

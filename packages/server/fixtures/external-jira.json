@@ -1,6 +1,0 @@
-[
-  { "key": "PROJ-141", "title": "Auth refactor — finish the OIDC migration", "priority": "High", "status": "In Progress" },
-  { "key": "PROJ-152", "title": "Investigate flaky test in checkout suite", "priority": "Medium", "status": "To Do" },
-  { "key": "PROJ-167", "title": "Write up Q2 retrospective notes", "priority": "Low", "status": "To Do" },
-  { "key": "INFRA-22", "title": "Bump Node base image to 20 LTS", "priority": "Medium", "status": "To Do" }
-]

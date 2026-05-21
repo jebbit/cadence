@@ -35,7 +35,7 @@ Requires Node 20+ and the [Claude Code CLI](https://claude.com/claude-code).
 claude mcp add cadence --scope user -- npx -y @ofrusch/cadence
 
 # 2. Install the slash commands + proactive-behavior snippet:
-npx -y @ofrusch/cadence install-skill
+npx -y -p @ofrusch/cadence cadence-mcp install-skill
 ```
 
 Restart Claude Code (`Cmd+Q`, then reopen). In any new session, type `/plan-today` to start — or just say hi, and Cadence will greet you about any forgotten check-offs from prior days.
@@ -55,16 +55,67 @@ Edit `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) a
 }
 ```
 
-Run `npx -y @ofrusch/cadence install-skill` to install the slash commands and snippet, then full-quit (Cmd+Q) and relaunch Claude Desktop.
+Run `npx -y -p @ofrusch/cadence cadence-mcp install-skill` to install the slash commands and snippet, then full-quit (Cmd+Q) and relaunch Claude Desktop.
 
 ## Slash commands
 
 | Command | What it does |
 |---|---|
-| `/plan-today` | Interactive start-of-day flow. Surfaces forgotten check-offs, carryovers, and external suggestions (Jira/Slack/GitHub stubs). |
+| `/plan-today` | Interactive start-of-day flow. Surfaces forgotten check-offs, carryovers, and live external suggestions (GitHub + Jira if configured). |
 | `/checkin` | 3-line progress summary with a pace heuristic. |
 | `/checkoff <task>` | Mark a planned task done by fuzzy match. |
 | `/wrap-up` | End-of-day reflection. Runs the pattern extractor. |
+| `/cadence-setup` | Check which external integrations are wired up and walk through fixing any that aren't. |
+
+## External integrations
+
+### GitHub — via `gh` CLI
+
+Cadence reads your review requests via the [GitHub CLI](https://cli.github.com).
+If `gh` isn't installed or isn't authenticated, the agent will mention it once
+and continue. To wire it up:
+
+```bash
+brew install gh   # or your platform's installer
+gh auth login
+```
+
+Then in a Claude session, `/cadence-setup` will report ✓.
+
+### Jira — via REST + API token
+
+Set three env vars on the MCP server (pass them via the `env` field in the
+`claude mcp add` command, or your `claude_desktop_config.json`):
+
+| Env var | What |
+|---|---|
+| `CADENCE_JIRA_BASE_URL` | Your Atlassian site, e.g. `https://your-org.atlassian.net` |
+| `CADENCE_JIRA_EMAIL` | Your Atlassian account email |
+| `CADENCE_JIRA_TOKEN` | An API token from [id.atlassian.com](https://id.atlassian.com/manage-profile/security/api-tokens) |
+
+Re-register the MCP server with env vars to pass them through:
+
+```bash
+claude mcp remove --scope user cadence
+claude mcp add cadence --scope user \
+  --env CADENCE_JIRA_BASE_URL=https://your-org.atlassian.net \
+  --env CADENCE_JIRA_EMAIL=you@example.com \
+  --env CADENCE_JIRA_TOKEN=YOUR-TOKEN \
+  -- npx -y @ofrusch/cadence
+```
+
+### Slack — compose with the Slack MCP
+
+Cadence intentionally doesn't ship a Slack integration. Add Anthropic's
+reference Slack MCP separately:
+
+```bash
+claude mcp add slack --scope user -- npx -y @modelcontextprotocol/server-slack
+```
+
+When both servers are loaded, Claude will use the Slack MCP to find threads
+that need follow-up and call `cadence_add_task` to add them to today's plan.
+The proactive snippet (in `~/.claude/CLAUDE.md`) tells the agent to do this.
 
 Cadence also acts proactively (via the injected CLAUDE.md snippet): it greets you on first message of a session if you have unresolved tasks, offers to check things off when you mention finishing work, and nudges you toward `/wrap-up` when you signal you're logging off.
 
@@ -94,11 +145,17 @@ The MCP server exposes 18 `cadence_*` tools. They split into five groups:
 - `cadence_get_velocity({ window_days?, group_by? })` → `{ totals, by_group?, patterns }`
 - `cadence_search_tasks({ query?, status?, source?, category?, carried_at_least? })`
 
-### External suggestions (fixture-backed in v1)
+### External suggestions
 
-- `cadence_get_jira_assigned()` → `[{ key, title, priority, status }]`
-- `cadence_get_slack_followups()` → `[{ thread_url, channel, snippet, sender, age_hours }]`
-- `cadence_get_github_review_requests()` → `[{ repo, pr_number, title, author, age_hours, url }]`
+All return `{ configured: boolean, missing: string[], items: T[] }` so the
+agent can degrade gracefully when integrations aren't wired up.
+
+- `cadence_get_jira_assigned()` → items shape `{ key, title, priority, status }` (requires the Jira env vars; see [External integrations](#external-integrations))
+- `cadence_get_github_review_requests()` → items shape `{ repo, pr_number, title, author, age_hours, url }` (uses the `gh` CLI)
+
+### Setup
+
+- `cadence_status()` → `{ sources: { github: {configured, missing[]}, jira: {configured, missing[]} }, notes: [] }` — used by the `/cadence-setup` slash command.
 
 ### Pattern surface
 

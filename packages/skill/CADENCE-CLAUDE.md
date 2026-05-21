@@ -22,9 +22,21 @@ Before doing anything else, call `cadence_get_today`. This is one cheap read.
   - If `carried_over` is non-empty AND no forgotten_check_offs to resolve:
     briefly acknowledge ("You've got {N} carryovers from yesterday — want to
     review them now or later?"). Don't push.
+  - If `unconfigured_sources` is non-empty AND nothing else needed attention:
+    mention it ONCE per session, terse and actionable. Example: "(Also: Jira
+    isn't wired up yet — try `/cadence-setup` whenever.)" Never repeat this
+    message in the same session, even if the user starts new work later.
   - Otherwise: proceed silently. Don't announce that you started the day.
 - If `cadence_get_today` shows a day already started, do nothing. Move on to
   what the user actually asked.
+
+**Composing with other MCP servers:**
+
+Cadence intentionally doesn't ship a Slack integration. If a Slack MCP
+(e.g. `@modelcontextprotocol/server-slack`) is loaded in the same session
+and the user mentions Slack followups, use its tools to find the relevant
+threads and call `cadence_add_task` to add them to today's plan with
+`source: 'slack'` and `external_ref` set to the thread URL.
 
 **During a session, when the user mentions completing work:**
 
@@ -77,9 +89,9 @@ provides about how the day went.
 
 ### Slash commands the user can invoke directly
 
-If the user types `/checkin`, `/checkoff`, `/plan-today`, or `/wrap-up`, the
-Cadence skill takes over. You don't need to do anything special — the skill's
-instructions will tell you what to call.
+If the user types `/checkin`, `/checkoff`, `/plan-today`, `/wrap-up`, or
+`/cadence-setup`, the Cadence skill takes over. You don't need to do anything
+special — the skill's instructions will tell you what to call.
 
 ### When in doubt
 

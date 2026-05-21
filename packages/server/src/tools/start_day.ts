@@ -13,7 +13,6 @@ import {
   type GithubItem,
 } from './get_github_review_requests.js';
 import { handleGetJiraAssigned, type JiraItem } from './get_jira_assigned.js';
-import { handleGetSlackFollowups, type SlackItem } from './get_slack_followups.js';
 import { queryActivePatterns } from './get_patterns.js';
 import { type ApiPattern } from './_patterns.js';
 
@@ -25,14 +24,20 @@ type Input = z.infer<typeof InputSchema>;
 
 export type ExternalSuggestion =
   | { source: 'jira'; external_ref: string; text: string; meta: JiraItem }
-  | { source: 'slack'; external_ref: string; text: string; meta: SlackItem }
   | { source: 'github'; external_ref: string; text: string; meta: GithubItem };
+
+export type UnconfiguredSource = {
+  source: 'jira' | 'github';
+  missing: string[];
+};
 
 export type StartDayResult = {
   date: string;
   carried_over: Task[];
   forgotten_check_offs: Task[];
   external_suggestions: ExternalSuggestion[];
+  /** Sources that were checked but aren't wired up — the agent surfaces these once per session. */
+  unconfigured_sources: UnconfiguredSource[];
   user_patterns: ApiPattern[];
   yesterday_summary: string;
 };
@@ -61,32 +66,43 @@ function buildYesterdaySummary(ctx: ToolContext, today: string): string {
   return `Yesterday: ${done} done, ${carried} carried, ${dropped} dropped (${yTasks.length} planned).`;
 }
 
-function gatherExternalSuggestions(): ExternalSuggestion[] {
-  const jira: ExternalSuggestion[] = handleGetJiraAssigned().map((j) => ({
-    source: 'jira',
-    external_ref: j.key,
-    text: j.title,
-    meta: j,
-  }));
+async function gatherExternalSuggestions(): Promise<{
+  suggestions: ExternalSuggestion[];
+  unconfigured: UnconfiguredSource[];
+}> {
+  const [jiraResult, githubResult] = await Promise.all([
+    handleGetJiraAssigned(),
+    Promise.resolve(handleGetGithubReviewRequests()),
+  ]);
 
-  const slack: ExternalSuggestion[] = handleGetSlackFollowups().map((s) => ({
-    source: 'slack',
-    external_ref: s.thread_url,
-    text: s.snippet,
-    meta: s,
-  }));
+  const suggestions: ExternalSuggestion[] = [];
+  const unconfigured: UnconfiguredSource[] = [];
 
-  const github: ExternalSuggestion[] = handleGetGithubReviewRequests().map((g) => ({
-    source: 'github',
-    external_ref: g.url,
-    text: `Review ${g.repo}#${g.pr_number}: ${g.title}`,
-    meta: g,
-  }));
+  if (jiraResult.configured) {
+    jiraResult.items.forEach((j) => {
+      suggestions.push({ source: 'jira', external_ref: j.key, text: j.title, meta: j });
+    });
+  } else {
+    unconfigured.push({ source: 'jira', missing: jiraResult.missing });
+  }
 
-  return [...jira, ...slack, ...github];
+  if (githubResult.configured) {
+    githubResult.items.forEach((g) => {
+      suggestions.push({
+        source: 'github',
+        external_ref: g.url,
+        text: `Review ${g.repo}#${g.pr_number}: ${g.title}`,
+        meta: g,
+      });
+    });
+  } else {
+    unconfigured.push({ source: 'github', missing: githubResult.missing });
+  }
+
+  return { suggestions, unconfigured };
 }
 
-export function handleStartDay(ctx: ToolContext, input: Input): StartDayResult {
+export async function handleStartDay(ctx: ToolContext, input: Input): Promise<StartDayResult> {
   const today = input.date ?? todayInTz(ctx.tz);
   const day = ensureDay(ctx.userId, today);
   const db = getDb();
@@ -160,7 +176,7 @@ export function handleStartDay(ctx: ToolContext, input: Input): StartDayResult {
       .run();
   });
 
-  const externalSuggestions = gatherExternalSuggestions();
+  const external = await gatherExternalSuggestions();
   const userPatterns = queryActivePatterns(ctx, { limit: 5 });
   const yesterdaySummary = buildYesterdaySummary(ctx, today);
 
@@ -168,7 +184,8 @@ export function handleStartDay(ctx: ToolContext, input: Input): StartDayResult {
     date: today,
     carried_over: carriedOver,
     forgotten_check_offs: forgottenCheckOffs,
-    external_suggestions: externalSuggestions,
+    external_suggestions: external.suggestions,
+    unconfigured_sources: external.unconfigured,
     user_patterns: userPatterns,
     yesterday_summary: yesterdaySummary,
   };
@@ -179,10 +196,10 @@ export const register = (server: McpServer, ctx: ToolContext): void => {
     'cadence_start_day',
     {
       description:
-        'Starts (or idempotently re-fetches) the day for the given date. Returns carried-over tasks, forgotten check-offs, external suggestions, top patterns, and a yesterday summary so the agent can propose a plan.',
+        'Starts (or idempotently re-fetches) the day for the given date. Returns carried-over tasks, forgotten check-offs, external suggestions, top patterns, a yesterday summary, and an `unconfigured_sources` list naming any external integrations that need setup (the agent should mention these once per session).',
       inputSchema: InputSchema,
     },
-    async (input) => wrap(handleStartDay(ctx, input)),
+    async (input) => wrap(await handleStartDay(ctx, input)),
   );
 };
 
