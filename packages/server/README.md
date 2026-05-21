@@ -1,7 +1,7 @@
 # @ofrusch/cadence
 
 [![npm](https://img.shields.io/npm/v/@ofrusch/cadence.svg)](https://www.npmjs.com/package/@ofrusch/cadence)
-[![license](https://img.shields.io/npm/l/@ofrusch/cadence.svg)](https://github.com/ofrusch/cadence/blob/main/LICENSE)
+[![license](https://img.shields.io/npm/l/@ofrusch/cadence.svg)](https://github.com/jebbit/cadence/blob/main/LICENSE)
 [![node](https://img.shields.io/node/v/@ofrusch/cadence.svg)](https://nodejs.org)
 
 > A velocity-aware daily-planner MCP server for Claude.
@@ -119,7 +119,7 @@ The MCP server exposes 22 `cadence_*` tools. Highlights:
 - **Cross-reference:** `cadence_record_cross_reference`, `cadence_get_cross_references` — let the agent link Gmail/Calendar/Slack items to planned tasks when those MCPs are loaded.
 - **Patterns:** `record_pattern`, `get_patterns`.
 
-Full tool reference and schemas: <https://github.com/ofrusch/cadence#tool-reference>.
+Full tool reference and schemas: <https://github.com/jebbit/cadence#tool-reference>.
 
 ## How the learning loop works
 
@@ -179,8 +179,8 @@ rm -rf ~/.cadence
 
 ## Links
 
-- **Source & issues:** <https://github.com/ofrusch/cadence>
-- **Changelog:** <https://github.com/ofrusch/cadence/blob/main/CHANGELOG.md>
+- **Source & issues:** <https://github.com/jebbit/cadence>
+- **Changelog:** <https://github.com/jebbit/cadence/blob/main/CHANGELOG.md>
 
 ## License
 

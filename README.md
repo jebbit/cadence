@@ -232,7 +232,7 @@ Everything is local. The MCP server runs as a child process of your Claude clien
 ## Develop locally
 
 ```bash
-git clone https://github.com/ofrusch/cadence.git
+git clone https://github.com/jebbit/cadence.git
 cd cadence
 pnpm install
 pnpm --filter @ofrusch/cadence build
@@ -283,7 +283,7 @@ See [TROUBLESHOOTING.md](./TROUBLESHOOTING.md). The most common gotchas:
 
 ## Contributing
 
-Issues and PRs welcome at <https://github.com/ofrusch/cadence>. Run `pnpm typecheck && pnpm test` before opening a PR. New tools should ship with a Zod input schema and at least one contract test.
+Issues and PRs welcome at <https://github.com/jebbit/cadence>. Run `pnpm typecheck && pnpm test` before opening a PR. New tools should ship with a Zod input schema and at least one contract test.
 
 ## License
 

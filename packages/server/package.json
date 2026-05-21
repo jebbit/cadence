@@ -33,14 +33,14 @@
   ],
   "author": "Owen Carpenter <ofrusch@users.noreply.github.com>",
   "license": "MIT",
-  "homepage": "https://github.com/ofrusch/cadence#readme",
+  "homepage": "https://github.com/jebbit/cadence#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ofrusch/cadence.git",
+    "url": "git+https://github.com/jebbit/cadence.git",
     "directory": "packages/server"
   },
   "bugs": {
-    "url": "https://github.com/ofrusch/cadence/issues"
+    "url": "https://github.com/jebbit/cadence/issues"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && cp -r src/db/migrations dist/db/migrations && chmod +x dist/index.js && pnpm run bundle-skill && pnpm run bundle-meta",
