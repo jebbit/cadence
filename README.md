@@ -18,7 +18,7 @@ Cadence lives inside Claude Desktop and Claude Code. It tracks today's plan, pri
                                 ▼
                 ┌───────────────────────────────┐
                 │   Cadence MCP server          │
-                │   (18 cadence_* tools)        │
+                │   (22 cadence_* tools)        │
                 └───────────────┬───────────────┘
                                 ▼
                           ┌──────────┐
@@ -107,23 +107,38 @@ email, and API token, then save them to `~/.cadence/config.json` (mode
 
 Env vars take precedence over the config file, field by field.
 
-### Slack — compose with the Slack MCP
+### Slack / Gmail / Calendar — compose with their MCPs
 
-Cadence intentionally doesn't ship a Slack integration. Add Anthropic's
-reference Slack MCP separately:
+Cadence doesn't ship Slack, Gmail, or Calendar integrations directly.
+Install whichever MCP servers you want alongside Cadence:
 
 ```bash
 claude mcp add slack --scope user -- npx -y @modelcontextprotocol/server-slack
+claude mcp add gmail --scope user -- npx -y @modelcontextprotocol/server-gmail
+# Pick any Google MCP — Cadence doesn't care which.
 ```
 
-When both servers are loaded, Claude will use the Slack MCP to find threads
-that need follow-up and call `cadence_add_task` to add them to today's plan.
+When any of these are loaded, Claude does two things:
+
+1. **Adds new items as tasks.** The agent surfaces Slack followups,
+   calendar prep, and emails you owe replies to, calling
+   `cadence_add_task` with the right source.
+2. **Cross-references existing tasks.** After `cadence_start_day`, the
+   agent pulls recent items from the connected MCPs and links any that
+   plausibly mention today's planned tasks via
+   `cadence_record_cross_reference`. You see one tight summary instead
+   of a flood — something like "'finish OIDC migration' came up in 2
+   emails and your 2pm meeting."
+
+The matching judgment is done by Claude (the agent calling Cadence);
+Cadence persists the link as a `pattern_inference` signal. No outbound
+network calls from Cadence itself.
 
 Cadence also acts proactively (via the injected CLAUDE.md snippet): it greets you on first message of a session if you have unresolved tasks, offers to check things off when you mention finishing work, and nudges you toward `/wrap-up` when you signal you're logging off.
 
 ## Tool reference
 
-The MCP server exposes 20 `cadence_*` tools. They split into five groups:
+The MCP server exposes 22 `cadence_*` tools. They split into six groups:
 
 ### Day lifecycle
 
@@ -160,6 +175,15 @@ agent can degrade gracefully when integrations aren't wired up.
 - `cadence_status()` → `{ config_path, sources: { github, jira }, notes: [] }`. Each source reports `{ configured, missing[], source: 'env' | 'file' | 'none' }`. Used by `/cadence-setup`.
 - `cadence_set_jira_credentials({ base_url, email, token })` → writes Jira creds to `~/.cadence/config.json` (mode 0600). Token never echoed back.
 - `cadence_clear_jira_credentials()` → drops just the Jira block from the config file.
+
+### Cross-reference
+
+When a Gmail/Calendar/Slack MCP is loaded alongside Cadence, the agent links
+external items to planned tasks via these two tools. Stored as
+`pattern_inference` task signals — no new table.
+
+- `cadence_record_cross_reference({ task_id, source, ref, snippet?, confidence })` — record a link. `source` is one of `gmail | calendar | slack | github | jira | other`.
+- `cadence_get_cross_references({ task_id?, window_days? })` — recent links; default window 7 days.
 
 ### Pattern surface
 

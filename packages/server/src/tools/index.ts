@@ -8,6 +8,8 @@ export { toolRegistrars, wrap, type ToolContext, type ToolRegistrar } from './re
 // These are listed alphabetically.
 import './add_task.js';
 import './cadence_clear_jira_credentials.js';
+import './cadence_get_cross_references.js';
+import './cadence_record_cross_reference.js';
 import './cadence_set_jira_credentials.js';
 import './cadence_status.js';
 import './carry_over.js';

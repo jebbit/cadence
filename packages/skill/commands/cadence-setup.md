@@ -51,6 +51,20 @@ or re-register the MCP server.
 4. If the response had `notes` (e.g. the Slack composition note), pass them
    through verbatim at the end.
 
+5. Cadence also benefits from Gmail / Calendar context for cross-referencing
+   today's tasks against recent emails and meetings. If the user wants that,
+   point them at a Google MCP — e.g.:
+
+   ```
+   claude mcp add gmail --scope user -- npx -y @modelcontextprotocol/server-gmail
+   ```
+
+   (Substitute whichever Google MCP they prefer — Cadence doesn't care which.)
+   Once a Google or Slack MCP is loaded, Cadence's proactive snippet will
+   teach the agent to cross-reference recent items against planned tasks and
+   call `cadence_record_cross_reference` for matches. Mention this once;
+   don't push.
+
 Style guidance:
 - Keep output compact. The user is here to fix things, not read.
 - Don't paraphrase the `missing` strings — they're written to be

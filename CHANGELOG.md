@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-05-21
+
+### Added
+
+- **Cross-reference layer.** When a Gmail/Calendar/Slack MCP is loaded
+  alongside Cadence, Claude can connect external items to planned tasks
+  and persist the link as a `pattern_inference` signal. Two new tools:
+  - `cadence_record_cross_reference({ task_id, source, ref, snippet?, confidence })`
+    — persists a link. Source is one of `gmail | calendar | slack |
+    github | jira | other`.
+  - `cadence_get_cross_references({ task_id?, window_days? })` — queries
+    recent links, default window 7 days.
+- **CLAUDE.md snippet teaches the flow.** After `start_day`, if a
+  Google/Slack MCP is available, the agent pulls recent items and records
+  cross-references for the matches, then surfaces a tight summary to the
+  user ("'finish OIDC migration' was mentioned in 2 emails and your 2pm
+  meeting"). Composition pattern is the same as Slack from 0.2.0 —
+  Cadence doesn't bake in OAuth.
+- `/cadence-setup` mentions the Google MCP composition option.
+
+### Notes
+
+- The matching is done by Claude (the agent calling Cadence), not by
+  Cadence itself. Cadence persists the agent's judgment; it does not call
+  out to any LLM. The "everything local" privacy claim still holds — the
+  Google MCP is a separate process with its own outbound traffic.
+
 ## [0.3.1] — 2026-05-21
 
 ### Changed
@@ -97,7 +124,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vitest suite — 25 tests covering domain helpers, tool contracts, and
   start_day idempotency + forgotten-task suppression.
 
-[Unreleased]: https://github.com/ofrusch/cadence/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/ofrusch/cadence/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/ofrusch/cadence/releases/tag/v0.4.0
 [0.3.1]: https://github.com/ofrusch/cadence/releases/tag/v0.3.1
 [0.3.0]: https://github.com/ofrusch/cadence/releases/tag/v0.3.0
 [0.2.0]: https://github.com/ofrusch/cadence/releases/tag/v0.2.0

@@ -32,11 +32,32 @@ Before doing anything else, call `cadence_get_today`. This is one cheap read.
 
 **Composing with other MCP servers:**
 
-Cadence intentionally doesn't ship a Slack integration. If a Slack MCP
-(e.g. `@modelcontextprotocol/server-slack`) is loaded in the same session
-and the user mentions Slack followups, use its tools to find the relevant
-threads and call `cadence_add_task` to add them to today's plan with
-`source: 'slack'` and `external_ref` set to the thread URL.
+Cadence intentionally doesn't ship Slack, Gmail, or Calendar integrations.
+When MCP servers for those sources are loaded alongside Cadence:
+
+- **For new work:** if the user mentions Slack followups, calendar prep, or
+  emails they owe a reply to, use the relevant MCP's tools to surface the
+  items and call `cadence_add_task` to add them with `source` set to
+  `'slack'`, `'agent-suggested'`, or whatever fits, and `external_ref` set
+  to a stable identifier (thread URL, event id, gmail thread id).
+
+- **For cross-referencing existing tasks:** after `cadence_start_day` on
+  the first message of a session, if a Google MCP (Gmail or Calendar) or
+  Slack MCP is available, pull a small window of recent items (last 24h
+  is plenty). For each item, judge whether it plausibly mentions one of
+  today's planned tasks — an explicit Jira key, an exact title match, or
+  a clear conceptual link. For matches, call
+  `cadence_record_cross_reference({ task_id, source, ref, snippet, confidence })`.
+  Then surface to the user as a single tight summary:
+  > "Heads up: 'finish OIDC migration' got mentioned in 2 emails and your
+  > 2pm meeting."
+
+  Don't recite every match. Don't ask for permission to record — these
+  are inferences, not user-visible state. Skip cross-referencing entirely
+  if no Gmail/Calendar/Slack MCP is loaded.
+
+The user can also call `/cadence-setup` to see which integrations are
+wired up and get setup hints.
 
 **During a session, when the user mentions completing work:**
 

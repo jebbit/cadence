@@ -82,23 +82,33 @@ token lands in your Claude transcript.
 
 Env vars take precedence over the config file, field by field.
 
-### Slack — compose with the Slack MCP
+### Slack / Gmail / Calendar — compose with their MCPs
 
-Cadence intentionally doesn't ship a Slack integration. Add Anthropic's
-reference Slack MCP alongside Cadence:
+Cadence doesn't ship Slack, Gmail, or Calendar integrations directly.
+Install the relevant MCP server alongside Cadence:
 
 ```bash
-claude mcp add slack --scope user -- npx -y @modelcontextprotocol/server-slack
+claude mcp add slack  --scope user -- npx -y @modelcontextprotocol/server-slack
+claude mcp add gmail  --scope user -- npx -y @modelcontextprotocol/server-gmail
+# (substitute any Google MCP you prefer — Cadence doesn't care which)
 ```
 
-The agent will use Slack's tools to find followups and call
-`cadence_add_task` to add them to today's plan.
+When any of these are loaded, Claude does two things:
+
+1. **Adds new items as tasks.** Slack followups, calendar prep, emails you
+   owe replies to — the agent surfaces them and calls `cadence_add_task`
+   with the right source.
+2. **Cross-references existing tasks.** After `cadence_start_day`, the
+   agent pulls recent items from the connected MCPs and links any that
+   plausibly mention today's planned tasks via
+   `cadence_record_cross_reference`. The user sees a single summary
+   ("'finish OIDC migration' came up in 2 emails and your 2pm meeting").
 
 Cadence also acts proactively (via the injected CLAUDE.md snippet): it greets you on first message of a session if you have unresolved tasks, offers to check things off when you mention finishing work, and nudges you toward `/wrap-up` when you signal you're logging off.
 
 ## Tools
 
-The MCP server exposes 20 `cadence_*` tools. Highlights:
+The MCP server exposes 22 `cadence_*` tools. Highlights:
 
 - **`cadence_start_day`** — idempotent per local day. Returns `carried_over`, `forgotten_check_offs`, `external_suggestions`, top patterns, a yesterday summary, and `unconfigured_sources`.
 - **`cadence_end_day`** — runs the pattern extractor; returns `new_patterns_recorded`.
@@ -106,6 +116,7 @@ The MCP server exposes 20 `cadence_*` tools. Highlights:
 - **Queries:** `get_today`, `get_progress`, `get_velocity`, `search_tasks`.
 - **External (live):** `get_jira_assigned` (REST), `get_github_review_requests` (gh CLI). Both return `{ configured, missing, items }`.
 - **Setup:** `cadence_status`, `cadence_set_jira_credentials`, `cadence_clear_jira_credentials` — drive the `/cadence-setup` conversational flow.
+- **Cross-reference:** `cadence_record_cross_reference`, `cadence_get_cross_references` — let the agent link Gmail/Calendar/Slack items to planned tasks when those MCPs are loaded.
 - **Patterns:** `record_pattern`, `get_patterns`.
 
 Full tool reference and schemas: <https://github.com/ofrusch/cadence#tool-reference>.
