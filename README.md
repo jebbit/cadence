@@ -86,18 +86,26 @@ No further config — `/cadence-setup` will report ✓.
 
 ### Jira — via REST + API token
 
-Run `/cadence-setup` in any Claude session. The agent will prompt you for:
+Two options. Run `/cadence-setup` in any Claude session and it'll walk you
+through whichever you pick.
 
-1. Your Atlassian site URL (e.g. `https://your-org.atlassian.net`)
-2. Your Atlassian email
-3. An API token from <https://id.atlassian.com/manage-profile/security/api-tokens>
+**Recommended — env vars.** The token never goes through your Claude
+transcript. Add to your shell rc (`~/.zshrc`, `~/.bashrc`, etc.):
 
-Credentials are saved to `~/.cadence/config.json` with 0600 permissions and
-never echoed back. Run `/cadence-setup` again any time to update or verify.
+```bash
+export CADENCE_JIRA_BASE_URL="https://your-org.atlassian.net"
+export CADENCE_JIRA_EMAIL="you@example.com"
+export CADENCE_JIRA_TOKEN="<token from https://id.atlassian.com/manage-profile/security/api-tokens>"
+```
 
-**Power-user alternative:** set `CADENCE_JIRA_BASE_URL`, `CADENCE_JIRA_EMAIL`,
-and `CADENCE_JIRA_TOKEN` as env vars when registering the MCP server. Env
-vars take precedence over the file.
+Restart your shell, then run `/cadence-setup` to verify.
+
+**Conversational — paste in chat.** Faster but the token ends up in your
+Claude Code transcript. `/cadence-setup` will prompt for your site URL,
+email, and API token, then save them to `~/.cadence/config.json` (mode
+0600). Use this if you understand the tradeoff.
+
+Env vars take precedence over the config file, field by field.
 
 ### Slack — compose with the Slack MCP
 

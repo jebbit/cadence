@@ -23,7 +23,22 @@ or re-register the MCP server.
    - If `missing` mentions authenticating: tell them to run
      `gh auth login` then come back.
 
-   **Jira** *can* be configured from here. Ask the user for, in this order:
+   **Jira** can be configured two ways. Present both and let the user pick:
+
+   **Option A (recommended) — env vars.** The token never goes through chat
+   and isn't stored in your Claude Code transcript. Tell the user to add
+   these to their shell rc (`~/.zshrc`, `~/.bashrc`, etc.) and restart their
+   shell:
+   ```
+   export CADENCE_JIRA_BASE_URL="https://your-org.atlassian.net"
+   export CADENCE_JIRA_EMAIL="you@example.com"
+   export CADENCE_JIRA_TOKEN="<token from https://id.atlassian.com/manage-profile/security/api-tokens>"
+   ```
+   Then re-run `/cadence-setup` to verify.
+
+   **Option B — paste here.** Faster but the token will be in this chat
+   transcript. Only do this if you're comfortable with that. Ask for, in
+   this order:
    1. their Atlassian site URL (e.g. `https://your-org.atlassian.net`),
    2. their Atlassian email,
    3. an API token from

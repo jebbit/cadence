@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-05-21
+
+### Changed
+
+- **`/cadence-setup` now leads with the env-var path for Jira credentials.**
+  The conversational paste-in-chat flow is offered as a secondary option,
+  since the token ends up in the Claude Code transcript. READMEs updated to
+  match.
+
 ## [0.3.0] — 2026-05-21
 
 ### Added
@@ -88,7 +97,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vitest suite — 25 tests covering domain helpers, tool contracts, and
   start_day idempotency + forgotten-task suppression.
 
-[Unreleased]: https://github.com/ofrusch/cadence/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/ofrusch/cadence/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/ofrusch/cadence/releases/tag/v0.3.1
 [0.3.0]: https://github.com/ofrusch/cadence/releases/tag/v0.3.0
 [0.2.0]: https://github.com/ofrusch/cadence/releases/tag/v0.2.0
 [0.1.0]: https://github.com/ofrusch/cadence/releases/tag/v0.1.0

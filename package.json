@@ -1,7 +1,7 @@
 {
   "name": "cadence",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Personal velocity-aware daily planner for Builders Day.",
   "packageManager": "pnpm@9.0.0",
   "scripts": {
