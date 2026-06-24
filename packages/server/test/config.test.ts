@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import {
   clearJira,
   configPath,
+  getJiraActiveSprintOnly,
   getJiraConfig,
   jiraEnvOverridesActive,
   readUserConfig,
@@ -146,5 +147,35 @@ describe('cadence_set_jira_credentials / cadence_clear_jira_credentials', () => 
 
     expect(result.ok).toBe(true);
     expect(getJiraConfig().config).toBeNull();
+  });
+});
+
+describe('getJiraActiveSprintOnly', () => {
+  const KEY = 'CADENCE_JIRA_ACTIVE_SPRINT_ONLY';
+
+  beforeEach(() => {
+    delete process.env[KEY];
+  });
+
+  it('defaults to true when nothing is set', () => {
+    process.env.CADENCE_CONFIG_PATH = '/nonexistent/cadence-test-config.json';
+    expect(getJiraActiveSprintOnly()).toBe(true);
+  });
+
+  it('reads false from the config file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cadence-cfg-'));
+    const path = join(dir, 'config.json');
+    writeFileSync(path, JSON.stringify({ jira: { active_sprint_only: false } }));
+    process.env.CADENCE_CONFIG_PATH = path;
+    expect(getJiraActiveSprintOnly()).toBe(false);
+  });
+
+  it('env var overrides the file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cadence-cfg-'));
+    const path = join(dir, 'config.json');
+    writeFileSync(path, JSON.stringify({ jira: { active_sprint_only: false } }));
+    process.env.CADENCE_CONFIG_PATH = path;
+    process.env[KEY] = '1';
+    expect(getJiraActiveSprintOnly()).toBe(true);
   });
 });

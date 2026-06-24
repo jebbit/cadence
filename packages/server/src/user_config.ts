@@ -15,6 +15,7 @@ export type JiraConfigFile = {
   base_url?: string;
   email?: string;
   token?: string;
+  active_sprint_only?: boolean;
 };
 
 export type UserConfigFile = {
@@ -127,4 +128,18 @@ export function jiraEnvOverridesActive(): boolean {
     !!process.env.CADENCE_JIRA_EMAIL ||
     !!process.env.CADENCE_JIRA_TOKEN
   );
+}
+
+/**
+ * Effective active-sprint-only flag. Env var wins over the file; defaults to
+ * true so existing installs (and fresh ones) filter to the active sprint.
+ */
+export function getJiraActiveSprintOnly(): boolean {
+  const env = process.env.CADENCE_JIRA_ACTIVE_SPRINT_ONLY;
+
+  if (env !== undefined) return env === '1' || env.toLowerCase() === 'true';
+
+  const file = readUserConfig().jira ?? {};
+
+  return file.active_sprint_only ?? true;
 }
