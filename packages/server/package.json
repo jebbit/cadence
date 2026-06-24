@@ -44,7 +44,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && cp -r src/db/migrations dist/db/migrations && chmod +x dist/index.js && pnpm run bundle-skill && pnpm run bundle-meta",
-    "bundle-skill": "rm -rf skill && mkdir -p skill/commands && cp ../skill/CADENCE-CLAUDE.md skill/CADENCE-CLAUDE.md && cp ../skill/commands/*.md skill/commands/",
+    "bundle-skill": "rm -rf skill && mkdir -p skill/commands && cp ../skill/CADENCE-CLAUDE.md skill/CADENCE-CLAUDE.md && cp ../skill/commands/*.md skill/commands/ && cp ../skill/PROACTIVITY.md skill/PROACTIVITY.md",
     "bundle-meta": "cp ../../LICENSE LICENSE && cp ../../CHANGELOG.md CHANGELOG.md",
     "dev": "tsx watch src/index.ts serve",
     "typecheck": "tsc -p tsconfig.json --noEmit",

@@ -7,6 +7,9 @@ The user has opted in to proactive Cadence behavior by installing this snippet.
 
 ### When to act proactively
 
+Proactivity is tunable: see `~/.claude/cadence/PROACTIVITY.md`, keyed to
+`preferences.nudge_level` from the Cadence start-of-day result.
+
 **On the FIRST user message of a session:**
 
 Before doing anything else, call `cadence_get_today`. This is one cheap read.
@@ -26,6 +29,18 @@ Before doing anything else, call `cadence_get_today`. This is one cheap read.
     mention it ONCE per session, terse and actionable. Example: "(Also: Jira
     isn't wired up yet — try `/cadence-setup` whenever.)" Never repeat this
     message in the same session, even if the user starts new work later.
+  - If `start_day` reports auto-carried tasks (tasks carried with reason
+    "auto-carried at day rollover") OR `closedDays` is non-empty, the day rolled
+    over automatically overnight. Before treating the carried tasks as still-open,
+    scan connected sources (Jira status, GitHub PR state, and — if loaded — Slack,
+    Gmail, Calendar) for completion evidence. Present ONE multi-select:
+    "These auto-carried from {dates}; any actually done?" Check off the selected
+    ones with `cadence_confirm_completed`/`cadence_check_off`; leave the rest.
+  - If a day was auto-closed (`closedDays` non-empty), offer once: "Yesterday
+    closed automatically overnight — want to add a quick reflection?" If the user
+    answers, call `cadence_set_reflection({ date, notes })`. If they decline, move on.
+  - Read `preferences.nudge_level` and follow `~/.claude/cadence/PROACTIVITY.md`
+    for how proactively to surface Slack/Gmail/Calendar items this session.
   - Otherwise: proceed silently. Don't announce that you started the day.
 - If `cadence_get_today` shows a day already started, do nothing. Move on to
   what the user actually asked.

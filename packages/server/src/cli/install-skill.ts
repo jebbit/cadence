@@ -82,6 +82,11 @@ export function installSkill(): void {
 
   injectSnippet(join(claudeHome, 'CLAUDE.md'), join(root, 'CADENCE-CLAUDE.md'));
 
+  const cadenceDir = join(claudeHome, 'cadence');
+  mkdirSync(cadenceDir, { recursive: true });
+  copyFileSync(join(root, 'PROACTIVITY.md'), join(cadenceDir, 'PROACTIVITY.md'));
+  console.log(`Cadence: installed PROACTIVITY.md to ${cadenceDir}`);
+
   const commandsDst = join(claudeHome, 'commands');
   removeLegacyCommands(commandsDst);
   copyCommands(join(root, 'commands'), commandsDst);
