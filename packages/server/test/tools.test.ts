@@ -15,6 +15,7 @@ import { handleGetVelocity } from '../src/tools/get_velocity.js';
 import { handleRecordPattern } from '../src/tools/record_pattern.js';
 import { handleGetPatterns } from '../src/tools/get_patterns.js';
 import { handleCadenceStatus } from '../src/tools/cadence_status.js';
+import { buildJiraJql } from '../src/tools/get_jira_assigned.js';
 
 let env: TestEnv;
 
@@ -193,5 +194,17 @@ describe('patterns', () => {
 
     expect(active).toHaveLength(1);
     expect(active[0]!.observation).toBe('new');
+  });
+});
+
+describe('buildJiraJql', () => {
+  it('omits the sprint clause when active_sprint_only is off', () => {
+    expect(buildJiraJql(false)).toBe('assignee = currentUser() AND statusCategory != Done');
+  });
+
+  it('appends the openSprints clause when on', () => {
+    expect(buildJiraJql(true)).toBe(
+      'assignee = currentUser() AND statusCategory != Done AND sprint in openSprints()',
+    );
   });
 });
