@@ -33,6 +33,12 @@ export function reconcileRollover(ctx: ToolContext, today = todayInTz(ctx.tz)): 
     .all();
 
   if (staleDays.length === 0) {
+    const todayDay = ensureDay(ctx.userId, today);
+
+    if (todayDay.startedAt === null) {
+      db.update(days).set({ startedAt: nowIso() }).where(eq(days.id, todayDay.id)).run();
+    }
+
     return { rolled: false, closedDays: [], autoCarried: [] };
   }
 

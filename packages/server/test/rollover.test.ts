@@ -93,6 +93,19 @@ describe('reconcileRollover', () => {
     expect(stillThere[0]!.carryCount).toBe(0);
   });
 
+  it('opens today even when there are no stale days to roll over', () => {
+    const today = '2026-06-24';
+    // no day rows pre-seeded — today does not exist yet
+
+    const res = reconcileRollover(env, today);
+
+    expect(res.rolled).toBe(false);
+
+    const todayDay = env.db.select().from(days).where(eq(days.userId, env.userId)).get();
+    expect(todayDay).toBeTruthy();
+    expect(todayDay!.startedAt).not.toBeNull();
+  });
+
   it('is idempotent when called twice for the same today', () => {
     seedOpenDay('2026-06-23', 'Carry me');
 
