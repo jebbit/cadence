@@ -15,6 +15,7 @@ import {
 import { handleGetJiraAssigned, type JiraItem } from './get_jira_assigned.js';
 import { queryActivePatterns } from './get_patterns.js';
 import { type ApiPattern } from './_patterns.js';
+import { reconcileRollover } from '../domain/rollover.js';
 
 const InputSchema = z.object({
   date: z.string().optional(),
@@ -103,6 +104,8 @@ async function gatherExternalSuggestions(): Promise<{
 }
 
 export async function handleStartDay(ctx: ToolContext, input: Input): Promise<StartDayResult> {
+  reconcileRollover(ctx);
+
   const today = input.date ?? todayInTz(ctx.tz);
   const day = ensureDay(ctx.userId, today);
   const db = getDb();

@@ -5,6 +5,7 @@ import { wrap, toolRegistrars, type ToolContext } from './registry.js';
 import { ensureDay } from '../domain/days.js';
 import { tasksForDay, type Task, type TaskSize } from '../domain/tasks.js';
 import { todayInTz } from '../domain/time.js';
+import { reconcileRollover } from '../domain/rollover.js';
 
 const InputSchema = z.object({});
 
@@ -36,6 +37,8 @@ function paceNote(ctx: ToolContext, all: Task[], done: Task[]): string {
 }
 
 export function handleGetProgress(ctx: ToolContext, _input: Input) {
+  reconcileRollover(ctx);
+
   const date = todayInTz(ctx.tz);
   const day = ensureDay(ctx.userId, date);
   const all = tasksForDay(day.id);
