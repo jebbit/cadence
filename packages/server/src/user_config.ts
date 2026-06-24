@@ -18,8 +18,11 @@ export type JiraConfigFile = {
   active_sprint_only?: boolean;
 };
 
+export type NudgeLevel = 'off' | 'low' | 'medium' | 'high';
+
 export type UserConfigFile = {
   jira?: JiraConfigFile;
+  nudges?: { level?: NudgeLevel };
 };
 
 export type JiraConfig = {
@@ -144,4 +147,16 @@ export function getJiraActiveSprintOnly(): boolean {
   const file = readUserConfig().jira ?? {};
 
   return file.active_sprint_only ?? true;
+}
+
+const NUDGE_LEVELS: NudgeLevel[] = ['off', 'low', 'medium', 'high'];
+
+export function getNudgeLevel(): NudgeLevel {
+  const level = readUserConfig().nudges?.level;
+
+  return level && NUDGE_LEVELS.includes(level) ? level : 'medium';
+}
+
+export function setNudgeLevel(level: NudgeLevel): void {
+  writeUserConfig({ nudges: { level } });
 }

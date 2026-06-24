@@ -8,9 +8,11 @@ import {
   configPath,
   getJiraActiveSprintOnly,
   getJiraConfig,
+  getNudgeLevel,
   jiraEnvOverridesActive,
   readUserConfig,
   setJira,
+  setNudgeLevel,
 } from '../src/user_config.js';
 import { handleSetJiraCredentials } from '../src/tools/cadence_set_jira_credentials.js';
 import { handleClearJiraCredentials } from '../src/tools/cadence_clear_jira_credentials.js';
@@ -178,5 +180,32 @@ describe('getJiraActiveSprintOnly', () => {
     process.env.CADENCE_CONFIG_PATH = path;
     process.env[KEY] = '1';
     expect(getJiraActiveSprintOnly()).toBe(true);
+  });
+});
+
+describe('nudge level', () => {
+  it('defaults to medium', () => {
+    const prev = process.env.CADENCE_CONFIG_PATH;
+    try {
+      process.env.CADENCE_CONFIG_PATH = '/nonexistent/cadence-test-config.json';
+      expect(getNudgeLevel()).toBe('medium');
+    } finally {
+      if (prev === undefined) delete process.env.CADENCE_CONFIG_PATH;
+      else process.env.CADENCE_CONFIG_PATH = prev;
+    }
+  });
+
+  it('round-trips through setNudgeLevel', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cadence-nudge-'));
+    const prev = process.env.CADENCE_CONFIG_PATH;
+    try {
+      process.env.CADENCE_CONFIG_PATH = join(dir, 'config.json');
+      setNudgeLevel('high');
+      expect(getNudgeLevel()).toBe('high');
+    } finally {
+      if (prev === undefined) delete process.env.CADENCE_CONFIG_PATH;
+      else process.env.CADENCE_CONFIG_PATH = prev;
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

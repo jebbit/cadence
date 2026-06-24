@@ -23,7 +23,9 @@ import { handleGetPatterns } from '../src/tools/get_patterns.js';
 import { handleCadenceStatus } from '../src/tools/cadence_status.js';
 import { buildJiraJql } from '../src/tools/get_jira_assigned.js';
 import { handleSetJiraCredentials } from '../src/tools/cadence_set_jira_credentials.js';
+import { handleSetNudgeLevel } from '../src/tools/cadence_set_nudge_level.js';
 import { handleSetReflection } from '../src/tools/cadence_set_reflection.js';
+import { handleStartDay } from '../src/tools/start_day.js';
 import { days } from '../src/db/schema.js';
 import { getJiraActiveSprintOnly } from '../src/user_config.js';
 
@@ -310,5 +312,38 @@ describe('set_reflection', () => {
 
   it('throws when the day does not exist', () => {
     expect(() => handleSetReflection(env, { date: '2099-12-31', notes: 'x' })).toThrow();
+  });
+});
+
+describe('set_nudge_level', () => {
+  it('persists a valid level and echoes it in get_today preferences', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cadence-nudge-tool-'));
+    const prev = process.env.CADENCE_CONFIG_PATH;
+    try {
+      process.env.CADENCE_CONFIG_PATH = join(dir, 'config.json');
+
+      const res = handleSetNudgeLevel(env, { level: 'high' });
+      expect(res.ok).toBe(true);
+      expect(res.level).toBe('high');
+
+      const today = handleGetToday(env, {});
+      expect(today.preferences.nudge_level).toBe('high');
+    } finally {
+      if (prev === undefined) delete process.env.CADENCE_CONFIG_PATH;
+      else process.env.CADENCE_CONFIG_PATH = prev;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('start_day reports default medium preferences when unset', async () => {
+    const prev = process.env.CADENCE_CONFIG_PATH;
+    try {
+      process.env.CADENCE_CONFIG_PATH = '/nonexistent/cadence-test-config.json';
+      const res = await handleStartDay(env, {});
+      expect(res.preferences.nudge_level).toBe('medium');
+    } finally {
+      if (prev === undefined) delete process.env.CADENCE_CONFIG_PATH;
+      else process.env.CADENCE_CONFIG_PATH = prev;
+    }
   });
 });
