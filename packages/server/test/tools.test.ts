@@ -216,21 +216,64 @@ describe('buildJiraJql', () => {
 
 describe('set_jira_credentials active_sprint_only', () => {
   it('persists active_sprint_only=false and reflects it back', () => {
+    const prev = process.env.CADENCE_CONFIG_PATH;
     const dir = mkdtempSync(join(tmpdir(), 'cadence-jira-'));
     process.env.CADENCE_CONFIG_PATH = join(dir, 'config.json');
 
-    const res = handleSetJiraCredentials(env, {
-      base_url: 'https://example.atlassian.net',
-      email: 'me@example.com',
-      token: 'secret-token',
-      active_sprint_only: false,
-    });
+    try {
+      const res = handleSetJiraCredentials(env, {
+        base_url: 'https://example.atlassian.net',
+        email: 'me@example.com',
+        token: 'secret-token',
+        active_sprint_only: false,
+      });
 
-    expect(res.ok).toBe(true);
-    expect(res.masked.active_sprint_only).toBe(false);
-    expect(getJiraActiveSprintOnly()).toBe(false);
+      expect(res.ok).toBe(true);
+      expect(res.masked.active_sprint_only).toBe(false);
+      expect(getJiraActiveSprintOnly()).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      if (prev !== undefined) {
+        process.env.CADENCE_CONFIG_PATH = prev;
+      } else {
+        delete process.env.CADENCE_CONFIG_PATH;
+      }
+    }
+  });
 
-    rmSync(dir, { recursive: true, force: true });
-    delete process.env.CADENCE_CONFIG_PATH;
+  it('omitting active_sprint_only does not overwrite a previously-stored value', () => {
+    const prev = process.env.CADENCE_CONFIG_PATH;
+    const dir = mkdtempSync(join(tmpdir(), 'cadence-jira-'));
+    process.env.CADENCE_CONFIG_PATH = join(dir, 'config.json');
+
+    try {
+      // First call: set active_sprint_only to false
+      const res1 = handleSetJiraCredentials(env, {
+        base_url: 'https://example.atlassian.net',
+        email: 'me@example.com',
+        token: 'secret-token',
+        active_sprint_only: false,
+      });
+      expect(res1.ok).toBe(true);
+      expect(getJiraActiveSprintOnly()).toBe(false);
+
+      // Second call: omit active_sprint_only
+      const res2 = handleSetJiraCredentials(env, {
+        base_url: 'https://example.atlassian.net',
+        email: 'me@example.com',
+        token: 'new-token',
+      });
+      expect(res2.ok).toBe(true);
+
+      // Assert that the previously-stored value is unchanged
+      expect(getJiraActiveSprintOnly()).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      if (prev !== undefined) {
+        process.env.CADENCE_CONFIG_PATH = prev;
+      } else {
+        delete process.env.CADENCE_CONFIG_PATH;
+      }
+    }
   });
 });

@@ -118,7 +118,9 @@ export function clearJira(): void {
 }
 
 export function setJira(jira: JiraConfigFile): void {
-  writeUserConfig({ jira });
+  const current = readFile();
+  const merged = { ...current.jira, ...jira };
+  writeUserConfig({ jira: merged });
 }
 
 /** Returns whether the env vars are forcing the override. Used by set-credentials to warn. */
