@@ -13,3 +13,8 @@ Short progress summary for today.
 3. If any planned task has `carry_count >= 2`, surface it as a question:
    > "Heads up: '{task.text}' has been carried {n} times. Still relevant, or drop it?"
 4. Do not add new tasks, do not volunteer patterns. Just summarize.
+5. After the summary, if any tasks are `planned` or `in_progress`, offer to update status with a
+   **multi-select** picker: "Update any of these? (select all that are now done or in progress)".
+   - For tasks the user marks done → `cadence_check_off`.
+   - For tasks the user marks in progress → `cadence_update_task` with `status='in_progress'`.
+   Skip the offer silently if there are no actionable tasks. Do not add new tasks here.
