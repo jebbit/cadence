@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-06-24
+
+### Added
+
+- Jira pulls can filter to the active sprint (`jira.active_sprint_only`, default on; toggle via `/cadence-setup` or `cadence_set_jira_credentials`).
+- Lazy automatic day rollover: opening or touching Cadence on a new day auto-closes the prior open day (running pattern extraction), carries its open tasks forward, and opens today — no manual end/start step.
+- `cadence_set_reflection` tool to add reflection notes to a day auto-closed overnight.
+- Tunable proactivity (`nudges.level`: off/low/medium/high, default medium) via `cadence_set_nudge_level`, surfaced in `start_day`/`get_today` as a `preferences` block and documented in `PROACTIVITY.md`.
+- Select-all-that-apply pickers for `/cadence-checkoff` and `/cadence-checkin`.
+
+### Changed
+
+- Untouched prior-day tasks now auto-carry forward (surfacing as carryovers) instead of nagging as forgotten check-offs, except for days that were never started.
+
+No database migration required.
+
 ## [0.5.0] — 2026-05-21
 
 ### Added
@@ -167,7 +183,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vitest suite — 25 tests covering domain helpers, tool contracts, and
   start_day idempotency + forgotten-task suppression.
 
-[Unreleased]: https://github.com/jebbit/cadence/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/jebbit/cadence/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/jebbit/cadence/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/jebbit/cadence/releases/tag/v0.5.0
 [0.4.1]: https://github.com/jebbit/cadence/releases/tag/v0.4.1
 [0.4.0]: https://github.com/jebbit/cadence/releases/tag/v0.4.0
