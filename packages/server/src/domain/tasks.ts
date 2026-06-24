@@ -1,6 +1,8 @@
 import { eq, inArray } from 'drizzle-orm';
 import { getDb } from '../db/client.js';
 import { tasks } from '../db/schema.js';
+import { recordSignal } from './signals.js';
+import type { ToolContext } from '../tools/registry.js';
 
 export type Task = typeof tasks.$inferSelect;
 export type TaskStatus = 'planned' | 'in_progress' | 'done' | 'dropped' | 'carried';
@@ -46,4 +48,48 @@ export function appendCarryReason(
   arr.push(entry);
 
   return JSON.stringify(arr);
+}
+
+/**
+ * Moves a task to an explicit destination day, incrementing carry_count and
+ * appending a carry reason dated `reasonDate`. Shared by manual carry_over
+ * (dest = tomorrow) and lazy rollover (dest = today). `signalExtra` is folded
+ * into the emitted 'carry' signal.
+ */
+export function carryToDay(
+  _ctx: ToolContext,
+  taskId: string,
+  destDayId: string,
+  reasonDate: string,
+  reason: string,
+  signalExtra: Record<string, unknown> = {},
+): Task | undefined {
+  const existing = getTaskById(taskId);
+
+  if (!existing) throw new Error(`task not found: ${taskId}`);
+
+  const nextCarryCount = existing.carryCount + 1;
+  const nextCarryReasons = appendCarryReason(existing.carryReasons, { date: reasonDate, reason });
+
+  getDb()
+    .update(tasks)
+    .set({
+      dayId: destDayId,
+      status: 'planned',
+      carryCount: nextCarryCount,
+      carryReasons: nextCarryReasons,
+    })
+    .where(eq(tasks.id, taskId))
+    .run();
+
+  recordSignal(taskId, 'carry', { reason, ...signalExtra });
+
+  if (nextCarryCount >= 3) {
+    recordSignal(taskId, 'procrastination', {
+      carry_count: nextCarryCount,
+      observation: `carried ${nextCarryCount} times`,
+    });
+  }
+
+  return getTaskById(taskId);
 }

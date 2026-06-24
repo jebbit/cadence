@@ -5,6 +5,8 @@ import { join } from 'node:path';
 
 import { makeTestEnv, type TestEnv } from './helpers.js';
 import { handleAddTask } from '../src/tools/add_task.js';
+import { carryToDay } from '../src/domain/tasks.js';
+import { ensureDay } from '../src/domain/days.js';
 import { handleCheckOff } from '../src/tools/check_off.js';
 import { handleCarryOver } from '../src/tools/carry_over.js';
 import { handleConfirmCarried } from '../src/tools/confirm_carried.js';
@@ -275,5 +277,19 @@ describe('set_jira_credentials active_sprint_only', () => {
         delete process.env.CADENCE_CONFIG_PATH;
       }
     }
+  });
+});
+
+describe('carryToDay', () => {
+  it('moves a task to an explicit destination day and increments carry_count', () => {
+    const t = handleAddTask(env, { text: 'Move me' });
+    const dest = ensureDay(env.userId, '2099-01-01');
+
+    const moved = carryToDay(env, t!.id, dest.id, '2099-01-01', 'auto-carried at day rollover');
+
+    expect(moved?.dayId).toBe(dest.id);
+    expect(moved?.carryCount).toBe(1);
+    expect(moved?.status).toBe('planned');
+    expect(moved?.carryReasons).toContain('auto-carried at day rollover');
   });
 });
