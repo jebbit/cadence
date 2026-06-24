@@ -116,6 +116,7 @@ describe('cadence_set_jira_credentials / cadence_clear_jira_credentials', () => 
       base_url: 'https://x.atlassian.net',
       email: 'a@b.com',
       token_length: 'super-secret-token'.length,
+      active_sprint_only: true,
     });
     // Sanity: the token must not appear anywhere in the result.
     expect(JSON.stringify(result)).not.toContain('super-secret-token');
