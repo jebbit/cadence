@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { eq } from 'drizzle-orm';
 
 import { makeTestEnv, type TestEnv } from './helpers.js';
 import { handleAddTask } from '../src/tools/add_task.js';
@@ -22,6 +23,8 @@ import { handleGetPatterns } from '../src/tools/get_patterns.js';
 import { handleCadenceStatus } from '../src/tools/cadence_status.js';
 import { buildJiraJql } from '../src/tools/get_jira_assigned.js';
 import { handleSetJiraCredentials } from '../src/tools/cadence_set_jira_credentials.js';
+import { handleSetReflection } from '../src/tools/cadence_set_reflection.js';
+import { days } from '../src/db/schema.js';
 import { getJiraActiveSprintOnly } from '../src/user_config.js';
 
 let env: TestEnv;
@@ -291,5 +294,21 @@ describe('carryToDay', () => {
     expect(moved?.carryCount).toBe(1);
     expect(moved?.status).toBe('planned');
     expect(moved?.carryReasons).toContain('auto-carried at day rollover');
+  });
+});
+
+describe('set_reflection', () => {
+  it('writes reflection notes to an existing day', () => {
+    const day = ensureDay(env.userId, '2026-06-23');
+
+    const res = handleSetReflection(env, { date: '2026-06-23', notes: 'closed automatically; good day' });
+
+    expect(res.ok).toBe(true);
+    const reloaded = env.db.select().from(days).where(eq(days.id, day.id)).get();
+    expect(reloaded!.reflectionNotes).toBe('closed automatically; good day');
+  });
+
+  it('throws when the day does not exist', () => {
+    expect(() => handleSetReflection(env, { date: '2099-12-31', notes: 'x' })).toThrow();
   });
 });
