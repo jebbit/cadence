@@ -6,10 +6,13 @@ import { tmpdir } from 'node:os';
 import {
   clearJira,
   configPath,
+  getJiraActiveSprintOnly,
   getJiraConfig,
+  getNudgeLevel,
   jiraEnvOverridesActive,
   readUserConfig,
   setJira,
+  setNudgeLevel,
 } from '../src/user_config.js';
 import { handleSetJiraCredentials } from '../src/tools/cadence_set_jira_credentials.js';
 import { handleClearJiraCredentials } from '../src/tools/cadence_clear_jira_credentials.js';
@@ -115,6 +118,7 @@ describe('cadence_set_jira_credentials / cadence_clear_jira_credentials', () => 
       base_url: 'https://x.atlassian.net',
       email: 'a@b.com',
       token_length: 'super-secret-token'.length,
+      active_sprint_only: true,
     });
     // Sanity: the token must not appear anywhere in the result.
     expect(JSON.stringify(result)).not.toContain('super-secret-token');
@@ -146,5 +150,62 @@ describe('cadence_set_jira_credentials / cadence_clear_jira_credentials', () => 
 
     expect(result.ok).toBe(true);
     expect(getJiraConfig().config).toBeNull();
+  });
+});
+
+describe('getJiraActiveSprintOnly', () => {
+  const KEY = 'CADENCE_JIRA_ACTIVE_SPRINT_ONLY';
+
+  beforeEach(() => {
+    delete process.env[KEY];
+  });
+
+  it('defaults to true when nothing is set', () => {
+    process.env.CADENCE_CONFIG_PATH = '/nonexistent/cadence-test-config.json';
+    expect(getJiraActiveSprintOnly()).toBe(true);
+  });
+
+  it('reads false from the config file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cadence-cfg-'));
+    const path = join(dir, 'config.json');
+    writeFileSync(path, JSON.stringify({ jira: { active_sprint_only: false } }));
+    process.env.CADENCE_CONFIG_PATH = path;
+    expect(getJiraActiveSprintOnly()).toBe(false);
+  });
+
+  it('env var overrides the file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cadence-cfg-'));
+    const path = join(dir, 'config.json');
+    writeFileSync(path, JSON.stringify({ jira: { active_sprint_only: false } }));
+    process.env.CADENCE_CONFIG_PATH = path;
+    process.env[KEY] = '1';
+    expect(getJiraActiveSprintOnly()).toBe(true);
+  });
+});
+
+describe('nudge level', () => {
+  it('defaults to medium', () => {
+    const prev = process.env.CADENCE_CONFIG_PATH;
+    try {
+      process.env.CADENCE_CONFIG_PATH = '/nonexistent/cadence-test-config.json';
+      expect(getNudgeLevel()).toBe('medium');
+    } finally {
+      if (prev === undefined) delete process.env.CADENCE_CONFIG_PATH;
+      else process.env.CADENCE_CONFIG_PATH = prev;
+    }
+  });
+
+  it('round-trips through setNudgeLevel', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cadence-nudge-'));
+    const prev = process.env.CADENCE_CONFIG_PATH;
+    try {
+      process.env.CADENCE_CONFIG_PATH = join(dir, 'config.json');
+      setNudgeLevel('high');
+      expect(getNudgeLevel()).toBe('high');
+    } finally {
+      if (prev === undefined) delete process.env.CADENCE_CONFIG_PATH;
+      else process.env.CADENCE_CONFIG_PATH = prev;
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

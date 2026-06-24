@@ -15,10 +15,14 @@ export type JiraConfigFile = {
   base_url?: string;
   email?: string;
   token?: string;
+  active_sprint_only?: boolean;
 };
+
+export type NudgeLevel = 'off' | 'low' | 'medium' | 'high';
 
 export type UserConfigFile = {
   jira?: JiraConfigFile;
+  nudges?: { level?: NudgeLevel };
 };
 
 export type JiraConfig = {
@@ -117,7 +121,9 @@ export function clearJira(): void {
 }
 
 export function setJira(jira: JiraConfigFile): void {
-  writeUserConfig({ jira });
+  const current = readFile();
+  const merged = { ...current.jira, ...jira };
+  writeUserConfig({ jira: merged });
 }
 
 /** Returns whether the env vars are forcing the override. Used by set-credentials to warn. */
@@ -127,4 +133,30 @@ export function jiraEnvOverridesActive(): boolean {
     !!process.env.CADENCE_JIRA_EMAIL ||
     !!process.env.CADENCE_JIRA_TOKEN
   );
+}
+
+/**
+ * Effective active-sprint-only flag. Env var wins over the file; defaults to
+ * true so existing installs (and fresh ones) filter to the active sprint.
+ */
+export function getJiraActiveSprintOnly(): boolean {
+  const env = process.env.CADENCE_JIRA_ACTIVE_SPRINT_ONLY;
+
+  if (env !== undefined) return env === '1' || env.toLowerCase() === 'true';
+
+  const file = readUserConfig().jira ?? {};
+
+  return file.active_sprint_only ?? true;
+}
+
+const NUDGE_LEVELS: NudgeLevel[] = ['off', 'low', 'medium', 'high'];
+
+export function getNudgeLevel(): NudgeLevel {
+  const level = readUserConfig().nudges?.level;
+
+  return level && NUDGE_LEVELS.includes(level) ? level : 'medium';
+}
+
+export function setNudgeLevel(level: NudgeLevel): void {
+  writeUserConfig({ nudges: { level } });
 }

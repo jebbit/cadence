@@ -25,36 +25,36 @@ export type EndDayResult = {
   new_patterns_recorded: ApiPattern[];
 };
 
-export function handleEndDay(ctx: ToolContext, input: Input): EndDayResult {
-  const today = todayInTz(ctx.tz);
-  const day = ensureDay(ctx.userId, today);
+export function closeDay(
+  ctx: ToolContext,
+  dayId: string,
+  notes: string | null = null,
+): { completed: Task[]; incomplete: Task[]; new_patterns_recorded: ApiPattern[] } {
   const db = getDb();
 
   db.update(days)
-    .set({ endedAt: nowIso(), reflectionNotes: input.notes ?? null })
-    .where(eq(days.id, day.id))
+    .set({ endedAt: nowIso(), reflectionNotes: notes })
+    .where(eq(days.id, dayId))
     .run();
 
-  const todays = tasksForDay(day.id);
+  const todays = tasksForDay(dayId);
   const completed = todays.filter((t) => t.status === 'done');
   const incomplete = todays.filter((t) => t.status === 'planned' || t.status === 'in_progress');
 
   const existingPatterns = queryActivePatterns(ctx, {});
-
-  const newPatterns = extractPatterns({
-    userId: ctx.userId,
-    dayId: day.id,
-    existingPatterns,
-  });
-
+  const newPatterns = extractPatterns({ userId: ctx.userId, dayId, existingPatterns });
   const recorded = newPatterns.map((p) => recordPatternRow(ctx, p));
 
-  return {
-    date: today,
-    completed,
-    incomplete,
-    new_patterns_recorded: recorded,
-  };
+  return { completed, incomplete, new_patterns_recorded: recorded };
+}
+
+export function handleEndDay(ctx: ToolContext, input: Input): EndDayResult {
+  const today = todayInTz(ctx.tz);
+  const day = ensureDay(ctx.userId, today);
+
+  const { completed, incomplete, new_patterns_recorded } = closeDay(ctx, day.id, input.notes ?? null);
+
+  return { date: today, completed, incomplete, new_patterns_recorded };
 }
 
 export const register = (server: McpServer, ctx: ToolContext): void => {

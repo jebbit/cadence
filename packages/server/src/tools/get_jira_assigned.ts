@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { wrap, toolRegistrars, type ToolContext } from './registry.js';
 import { configured, unconfigured, type ExternalSourceResult } from './_external.js';
-import { getJiraConfig, type ConfigSource } from '../user_config.js';
+import { getJiraConfig, getJiraActiveSprintOnly, type ConfigSource } from '../user_config.js';
 
 const InputSchema = z.object({});
 
@@ -29,12 +29,18 @@ export function checkJiraConfig(): { configured: boolean; missing: string[]; sou
   return { configured: missing.length === 0, missing, source };
 }
 
+export function buildJiraJql(activeSprintOnly: boolean): string {
+  const base = 'assignee = currentUser() AND statusCategory != Done';
+
+  return activeSprintOnly ? `${base} AND sprint in openSprints()` : base;
+}
+
 export async function handleGetJiraAssigned(): Promise<ExternalSourceResult<JiraItem>> {
   const { config, missing } = getJiraConfig();
   if (!config) return unconfigured(missing);
 
   const auth = Buffer.from(`${config.email}:${config.token}`).toString('base64');
-  const jql = 'assignee = currentUser() AND statusCategory != Done';
+  const jql = buildJiraJql(getJiraActiveSprintOnly());
   const url = `${config.baseUrl}/rest/api/3/search/jql?jql=${encodeURIComponent(jql)}&fields=summary,priority,status&maxResults=50`;
 
   let response: Response;

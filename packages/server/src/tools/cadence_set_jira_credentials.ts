@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { wrap, toolRegistrars, type ToolContext } from './registry.js';
-import { configPath, jiraEnvOverridesActive, setJira } from '../user_config.js';
+import { configPath, getJiraActiveSprintOnly, jiraEnvOverridesActive, setJira } from '../user_config.js';
 
 const InputSchema = z.object({
   base_url: z.string().url(),
   email: z.string().email(),
   token: z.string().min(1),
+  active_sprint_only: z.boolean().optional(),
 });
 
 type Input = z.infer<typeof InputSchema>;
@@ -15,7 +16,7 @@ export type SetJiraResult = {
   ok: boolean;
   config_path: string;
   /** Token never echoed back; safe to render. */
-  masked: { base_url: string; email: string; token_length: number };
+  masked: { base_url: string; email: string; token_length: number; active_sprint_only: boolean };
   /** Non-empty when env vars are set and will override the file. */
   warnings: string[];
 };
@@ -27,6 +28,7 @@ export function handleSetJiraCredentials(_ctx: ToolContext, input: Input): SetJi
     base_url: baseUrl,
     email: input.email,
     token: input.token,
+    ...(input.active_sprint_only === undefined ? {} : { active_sprint_only: input.active_sprint_only }),
   });
 
   const warnings: string[] = [];
@@ -44,6 +46,7 @@ export function handleSetJiraCredentials(_ctx: ToolContext, input: Input): SetJi
       base_url: baseUrl,
       email: input.email,
       token_length: input.token.length,
+      active_sprint_only: getJiraActiveSprintOnly(),
     },
     warnings,
   };

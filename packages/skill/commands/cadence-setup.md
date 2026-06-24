@@ -51,7 +51,17 @@ or re-register the MCP server.
 4. If the response had `notes` (e.g. the Slack composition note), pass them
    through verbatim at the end.
 
-5. Cadence also benefits from Gmail / Calendar context for cross-referencing
+5. Ask about proactivity and sprint filtering (even if integrations are already
+   configured — these are behavioural preferences):
+
+   - **Proactivity level.** Ask: "How proactive should Cadence be about surfacing
+     Slack/Gmail/Calendar items? off / low / medium / high (default medium)."
+     Write the answer with `cadence_set_nudge_level({ level })`.
+   - **Jira sprint filter.** Mention current state and offer to toggle: Cadence
+     filters Jira to the active sprint by default. To change it, call
+     `cadence_set_jira_credentials` with `active_sprint_only` set accordingly.
+
+6. Cadence also benefits from Gmail / Calendar context for cross-referencing
    today's tasks against recent emails and meetings. If the user wants that,
    point them at a Google MCP — e.g.:
 

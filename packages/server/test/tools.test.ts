@@ -1,7 +1,13 @@
 import { describe, expect, it, beforeEach } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { eq } from 'drizzle-orm';
 
 import { makeTestEnv, type TestEnv } from './helpers.js';
 import { handleAddTask } from '../src/tools/add_task.js';
+import { carryToDay } from '../src/domain/tasks.js';
+import { ensureDay } from '../src/domain/days.js';
 import { handleCheckOff } from '../src/tools/check_off.js';
 import { handleCarryOver } from '../src/tools/carry_over.js';
 import { handleConfirmCarried } from '../src/tools/confirm_carried.js';
@@ -15,6 +21,13 @@ import { handleGetVelocity } from '../src/tools/get_velocity.js';
 import { handleRecordPattern } from '../src/tools/record_pattern.js';
 import { handleGetPatterns } from '../src/tools/get_patterns.js';
 import { handleCadenceStatus } from '../src/tools/cadence_status.js';
+import { buildJiraJql } from '../src/tools/get_jira_assigned.js';
+import { handleSetJiraCredentials } from '../src/tools/cadence_set_jira_credentials.js';
+import { handleSetNudgeLevel } from '../src/tools/cadence_set_nudge_level.js';
+import { handleSetReflection } from '../src/tools/cadence_set_reflection.js';
+import { handleStartDay } from '../src/tools/start_day.js';
+import { days } from '../src/db/schema.js';
+import { getJiraActiveSprintOnly } from '../src/user_config.js';
 
 let env: TestEnv;
 
@@ -193,5 +206,144 @@ describe('patterns', () => {
 
     expect(active).toHaveLength(1);
     expect(active[0]!.observation).toBe('new');
+  });
+});
+
+describe('buildJiraJql', () => {
+  it('omits the sprint clause when active_sprint_only is off', () => {
+    expect(buildJiraJql(false)).toBe('assignee = currentUser() AND statusCategory != Done');
+  });
+
+  it('appends the openSprints clause when on', () => {
+    expect(buildJiraJql(true)).toBe(
+      'assignee = currentUser() AND statusCategory != Done AND sprint in openSprints()',
+    );
+  });
+});
+
+describe('set_jira_credentials active_sprint_only', () => {
+  it('persists active_sprint_only=false and reflects it back', () => {
+    const prev = process.env.CADENCE_CONFIG_PATH;
+    const dir = mkdtempSync(join(tmpdir(), 'cadence-jira-'));
+    process.env.CADENCE_CONFIG_PATH = join(dir, 'config.json');
+
+    try {
+      const res = handleSetJiraCredentials(env, {
+        base_url: 'https://example.atlassian.net',
+        email: 'me@example.com',
+        token: 'secret-token',
+        active_sprint_only: false,
+      });
+
+      expect(res.ok).toBe(true);
+      expect(res.masked.active_sprint_only).toBe(false);
+      expect(getJiraActiveSprintOnly()).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      if (prev !== undefined) {
+        process.env.CADENCE_CONFIG_PATH = prev;
+      } else {
+        delete process.env.CADENCE_CONFIG_PATH;
+      }
+    }
+  });
+
+  it('omitting active_sprint_only does not overwrite a previously-stored value', () => {
+    const prev = process.env.CADENCE_CONFIG_PATH;
+    const dir = mkdtempSync(join(tmpdir(), 'cadence-jira-'));
+    process.env.CADENCE_CONFIG_PATH = join(dir, 'config.json');
+
+    try {
+      // First call: set active_sprint_only to false
+      const res1 = handleSetJiraCredentials(env, {
+        base_url: 'https://example.atlassian.net',
+        email: 'me@example.com',
+        token: 'secret-token',
+        active_sprint_only: false,
+      });
+      expect(res1.ok).toBe(true);
+      expect(getJiraActiveSprintOnly()).toBe(false);
+
+      // Second call: omit active_sprint_only
+      const res2 = handleSetJiraCredentials(env, {
+        base_url: 'https://example.atlassian.net',
+        email: 'me@example.com',
+        token: 'new-token',
+      });
+      expect(res2.ok).toBe(true);
+
+      // Assert that the previously-stored value is unchanged
+      expect(getJiraActiveSprintOnly()).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      if (prev !== undefined) {
+        process.env.CADENCE_CONFIG_PATH = prev;
+      } else {
+        delete process.env.CADENCE_CONFIG_PATH;
+      }
+    }
+  });
+});
+
+describe('carryToDay', () => {
+  it('moves a task to an explicit destination day and increments carry_count', () => {
+    const t = handleAddTask(env, { text: 'Move me' });
+    const dest = ensureDay(env.userId, '2099-01-01');
+
+    const moved = carryToDay(env, t!.id, dest.id, '2099-01-01', 'auto-carried at day rollover');
+
+    expect(moved?.dayId).toBe(dest.id);
+    expect(moved?.carryCount).toBe(1);
+    expect(moved?.status).toBe('planned');
+    expect(moved?.carryReasons).toContain('auto-carried at day rollover');
+  });
+});
+
+describe('set_reflection', () => {
+  it('writes reflection notes to an existing day', () => {
+    const day = ensureDay(env.userId, '2026-06-23');
+
+    const res = handleSetReflection(env, { date: '2026-06-23', notes: 'closed automatically; good day' });
+
+    expect(res.ok).toBe(true);
+    const reloaded = env.db.select().from(days).where(eq(days.id, day.id)).get();
+    expect(reloaded!.reflectionNotes).toBe('closed automatically; good day');
+  });
+
+  it('throws when the day does not exist', () => {
+    expect(() => handleSetReflection(env, { date: '2099-12-31', notes: 'x' })).toThrow();
+  });
+});
+
+describe('set_nudge_level', () => {
+  it('persists a valid level and echoes it in get_today preferences', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cadence-nudge-tool-'));
+    const prev = process.env.CADENCE_CONFIG_PATH;
+    try {
+      process.env.CADENCE_CONFIG_PATH = join(dir, 'config.json');
+
+      const res = handleSetNudgeLevel(env, { level: 'high' });
+      expect(res.ok).toBe(true);
+      expect(res.level).toBe('high');
+
+      const today = handleGetToday(env, {});
+      expect(today.preferences.nudge_level).toBe('high');
+    } finally {
+      if (prev === undefined) delete process.env.CADENCE_CONFIG_PATH;
+      else process.env.CADENCE_CONFIG_PATH = prev;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('start_day reports default medium preferences when unset', async () => {
+    const prev = process.env.CADENCE_CONFIG_PATH;
+    try {
+      process.env.CADENCE_CONFIG_PATH = '/nonexistent/cadence-test-config.json';
+      const res = await handleStartDay(env, {});
+      expect(res.preferences.nudge_level).toBe('medium');
+    } finally {
+      if (prev === undefined) delete process.env.CADENCE_CONFIG_PATH;
+      else process.env.CADENCE_CONFIG_PATH = prev;
+    }
   });
 });
