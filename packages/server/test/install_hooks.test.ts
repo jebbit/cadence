@@ -38,6 +38,7 @@ describe('ensureSessionStartHook', () => {
 
     expect(parsed.model).toBe('opus');
     expect(parsed.hooks.SessionStart).toHaveLength(2);
+    expect(parsed.hooks.SessionStart[0]).toEqual({ hooks: [{ type: 'command', command: 'echo hi' }] });
   });
 
   it('refuses to clobber unparseable settings', () => {
