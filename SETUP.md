@@ -100,3 +100,28 @@ If all three are happy, run `bash scripts/install.sh`.
 `bash scripts/uninstall.sh` reverses everything the install did: removes the
 CLAUDE.md block, removes the MCP config entry, optionally removes the local
 DB (asks first). Node, pnpm, and nvm stay — those are yours to keep.
+
+## Morning routine (optional)
+
+Run the morning sweep before you sit down, so your first session's brief is
+already reconciled and capacity-aware:
+
+```bash
+claude -p "/cadence-morning"
+```
+
+Schedule it (macOS example — cron works too; weekdays at 8:00):
+
+```bash
+crontab -e
+# 0 8 * * 1-5  /opt/homebrew/bin/claude -p "/cadence-morning" >> ~/.cadence/morning.log 2>&1
+```
+
+Notes:
+- The Cadence MCP server (stdio) always works headless. Hosted connectors
+  (Gmail / Google Calendar / Slack via claude.ai) authenticate interactively
+  and may be unavailable in a headless run — the sweep skips missing sources
+  and says so in its digest. Locally-configured MCP servers for those sources
+  work headless.
+- The sweep is idempotent: suggestions are deduped by `external_ref`, and day
+  rollover/evidence reconciliation are safe to repeat.
