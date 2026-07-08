@@ -43,14 +43,32 @@ function jiraChecker(): EvidenceChecker | undefined {
   };
 }
 
+/**
+ * Accepts only a real GitHub PR URL (github.com host, /pull/<n> path). Rejects
+ * anything else — including refs that would smuggle flags into `gh` (leading
+ * dash) — before the value is ever handed to spawnSync.
+ */
+function isGithubPrUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+
+    return (
+      (parsed.hostname === 'github.com' || parsed.hostname.endsWith('.github.com')) &&
+      /\/pull\/\d+/.test(parsed.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 function githubChecker(): EvidenceChecker | undefined {
   if (!checkGithubConfig().configured) return undefined;
 
   return async (refs: string[]) => {
     return refs.reduce((acc, url) => {
-      if (!url.includes('/pull/')) return acc;
+      if (!isGithubPrUrl(url)) return acc;
 
-      const result = spawnSync('gh', ['pr', 'view', url, '--json', 'state,title'], {
+      const result = spawnSync('gh', ['pr', 'view', '--json', 'state,title', '--', url], {
         encoding: 'utf8',
         timeout: EVIDENCE_TIMEOUT_MS,
       });
