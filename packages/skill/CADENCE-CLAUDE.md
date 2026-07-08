@@ -22,6 +22,13 @@ How to act on it:
   natural — not necessarily your first sentence. Resolve with
   `cadence_confirm_completed` / `cadence_confirm_carried` / `cadence_drop_task`.
   Never re-ask about an item the user already answered this session.
+- **Yesterday auto-closed without a reflection** — if the brief shows
+  auto-completions or carried items implying an overnight rollover, draft a
+  one-line reflection for yesterday from what you can see ("Landed VWAM-593
+  and both reviews; OIDC migration carried to today") and offer it ONCE:
+  "keep, edit, or skip?" On keep/edit, call
+  `cadence_set_reflection { date: <yesterday>, notes }`. On skip or no
+  response, drop it — never mention it again this session.
 - **Suggested, not planned** — mention the count once ("3 suggestions queued —
   say the word or /cadence-plan-today"). Don't enumerate unless asked or
   planning.
