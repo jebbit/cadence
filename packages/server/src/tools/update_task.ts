@@ -47,7 +47,7 @@ export const register = (server: McpServer, ctx: ToolContext): void => {
     'cadence_update_task',
     {
       description:
-        'Updates mutable fields on a task (text, size estimate, category, energy tag, status). status accepts planned|in_progress — use it to accept a suggested task into the plan or to reopen a task that was completed by mistake (clears done_at). Completions must go through cadence_check_off.',
+        'Updates mutable fields on a task (text, size estimate, category, energy tag, status). status accepts planned|in_progress — use it to accept a suggested task into the plan or to reopen a task that was completed by mistake (clears done_at). Completions must go through cadence_check_off. When accepting a suggestion, also fill in any missing category/size_estimate/energy_tag by inference.',
       inputSchema: InputSchema,
     },
     async (input) => wrap(handleUpdateTask(ctx, input)),

@@ -57,7 +57,7 @@ export const register = (server: McpServer, ctx: ToolContext): void => {
     'cadence_add_task',
     {
       description:
-        "Adds a new task to today's plan. Pass as_suggestion=true to record it as a non-committal suggestion instead (the user accepts it later via cadence_update_task status='planned'). Returns the created Task row.",
+        "Adds a new task to today's plan. Pass as_suggestion=true to record it as a non-committal suggestion instead (accepted later via cadence_update_task status='planned'). ALWAYS infer and pass category (one of: code|review|comms|meeting|ops|planning|writing), size_estimate, and energy_tag from the task text and any external context — do not ask the user for them. Returns the created Task row.",
       inputSchema: InputSchema,
     },
     async (input) => wrap(handleAddTask(ctx, input)),
