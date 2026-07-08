@@ -50,6 +50,17 @@ describe('medianDailyThroughput', () => {
 
     expect(result).toEqual({ median: 4, activeDays: 5 });
   });
+
+  it('averages the two middle values for an even number of active days', () => {
+    const doneCounts = [2, 2, 4, 6, 6, 6];
+
+    doneCounts.forEach((done, i) => seedDay(i + 1, done, 1));
+
+    const result = medianDailyThroughput(env);
+
+    // sorted middle pair is 4 and 6 → mean 5
+    expect(result).toEqual({ median: 5, activeDays: 6 });
+  });
 });
 
 describe('extractPatterns throughput heuristic', () => {
