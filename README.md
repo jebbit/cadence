@@ -36,9 +36,13 @@ curl -fsSL https://raw.githubusercontent.com/jebbit/cadence/main/install.sh | ba
 ```
 
 That registers Cadence with whichever Claude clients you have installed, drops the
-slash commands into `~/.claude/commands/`, and injects the proactive-behavior
-snippet into `~/.claude/CLAUDE.md`. Restart Claude (`Cmd+Q`, then reopen). In any
-new session, type `/cadence-plan-today` to start.
+slash commands into `~/.claude/commands/`, injects the proactive-behavior snippet
+into `~/.claude/CLAUDE.md`, and installs a SessionStart hook (Claude Code) that
+runs `cadence-mcp brief` at the start of every session. The brief injects the
+day's plan — plus any tasks Cadence auto-completed from Jira/GitHub evidence and
+any queued suggestions — straight into context, so the model doesn't have to
+remember to look. Restart Claude (`Cmd+Q`, then reopen). In any new session, type
+`/cadence-plan-today` to start.
 
 To verify everything's wired up, run:
 
@@ -68,7 +72,8 @@ npx -y -p @ofrusch/cadence cadence-mcp install-skill
 | `/cadence-plan-today` | Interactive start-of-day flow. Surfaces forgotten check-offs, carryovers, and live external suggestions (GitHub + Jira if configured). |
 | `/cadence-checkin` | 3-line progress summary with a pace heuristic. |
 | `/cadence-checkoff <task>` | Mark a planned task done by fuzzy match. |
-| `/cadence-wrap-up` | End-of-day reflection. Runs the pattern extractor. |
+| `/cadence-wrap-up` | End-of-day reflection. Reconciles evidence first, then walks the remainder; drafts the reflection for you. Runs the pattern extractor. |
+| `/cadence-morning` | Headless-safe morning sweep — reconciles Jira/GitHub evidence, records meeting load from Calendar, turns Slack/Gmail commitments into suggestions, then prints a digest. Run via `claude -p "/cadence-morning"` on a schedule (see SETUP.md). |
 | `/cadence-setup` | Check which external integrations are wired up and walk through fixing any that aren't. |
 
 ## External integrations
@@ -142,22 +147,24 @@ Cadence also acts proactively (via the injected CLAUDE.md snippet): it greets yo
 
 ## Tool reference
 
-The MCP server exposes 22 `cadence_*` tools. They split into six groups:
+The MCP server exposes 24 `cadence_*` tools. They split into six groups:
 
 ### Day lifecycle
 
-- **`cadence_start_day({ date? })`** → `{ date, carried_over, forgotten_check_offs, external_suggestions, unconfigured_sources, user_patterns, yesterday_summary }`. Idempotent per local day.
+- **`cadence_start_day({ date? })`** → `{ date, carried_over, forgotten_check_offs, external_suggestions, suggested_tasks, auto_completed, unconfigured_sources, user_patterns, yesterday_summary, preferences }`. Idempotent per local day. Reconciles Jira/GitHub evidence and materializes suggestions as it runs. (You rarely call this directly — the SessionStart brief does.)
+- **`cadence_reconcile_evidence()`** → `{ auto_completed }`. Checks today's open tasks that carry an `external_ref` against Jira/GitHub and auto-completes any the source says are done, with a provenance signal. Call before wrap-up or when syncing.
+- **`cadence_record_capacity({ date?, meeting_hours, note? })`** → the updated day row. Stores the day's meeting load (typically computed from a Calendar MCP); shows in the brief.
 - **`cadence_end_day({ notes? })`** → `{ date, completed, incomplete, new_patterns_recorded }`. Triggers the pattern extractor.
 
 ### Task CRUD
 
-- `cadence_add_task({ text, source?, external_ref?, size_estimate?, category?, energy_tag? })`
+- `cadence_add_task({ text, source?, external_ref?, size_estimate?, category?, energy_tag?, as_suggestion? })` — `as_suggestion: true` records a non-committal suggestion (status `suggested`) instead of a planned task.
 - `cadence_check_off({ task_id, size_actual?, note? })`
 - `cadence_carry_over({ task_id, reason })` — moves to tomorrow, increments `carry_count`.
 - `cadence_confirm_carried({ task_id, reason })` — same as carry_over but signal-tagged `triggered_by: 'forgotten_check_off_prompt'`.
 - `cadence_confirm_completed({ task_id, size_actual?, completed_on? })` — retroactive completion.
 - `cadence_drop_task({ task_id, reason })`
-- `cadence_update_task({ task_id, text?, size_estimate?, category?, energy_tag? })`
+- `cadence_update_task({ task_id, text?, size_estimate?, category?, energy_tag?, status? })` — `status` (`planned`\|`in_progress`) accepts a suggested task onto the plan or reopens a task completed by mistake (clears `done_at`).
 
 ### Queries
 

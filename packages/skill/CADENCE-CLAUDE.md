@@ -3,132 +3,99 @@
 
 You have access to the Cadence MCP server (tools prefixed `cadence_`). It tracks
 the user's daily plan, completions, and a learned model of their work patterns.
-The user has opted in to proactive Cadence behavior by installing this snippet.
 
-### When to act proactively
+### The session-start brief
 
-Proactivity is tunable: see `~/.claude/cadence/PROACTIVITY.md`, keyed to
-`preferences.nudge_level` from the Cadence start-of-day result.
+A `<cadence-brief>` block is injected into context at session start by a hook
+(it re-appears after /clear and after compaction). It already reflects lazy day
+rollover, evidence-based auto-completions, and refreshed suggestions — you do
+NOT need to call `cadence_get_today` or `cadence_start_day` at session start.
 
-**On the FIRST user message of a session:**
+How to act on it:
 
-Before doing anything else, call `cadence_get_today`. This is one cheap read.
+- **Auto-completed from evidence** — already done; state it in one short line
+  the first time you respond ("Cadence marked VWAM-593 done off the merged
+  PR."). Never ask for confirmation. If the user says it's wrong, reopen with
+  `cadence_update_task { task_id, status: 'planned' }`.
+- **Needs a decision** — genuinely ambiguous carryovers/forgotten items. Fold
+  them into ONE compact question (multi-select if several) the first time it's
+  natural — not necessarily your first sentence. Resolve with
+  `cadence_confirm_completed` / `cadence_confirm_carried` / `cadence_drop_task`.
+  Never re-ask about an item the user already answered this session.
+- **Yesterday auto-closed without a reflection** — if the brief shows
+  auto-completions or carried items implying an overnight rollover, draft a
+  one-line reflection for yesterday from what you can see ("Landed VWAM-593
+  and both reviews; OIDC migration carried to today") and offer it ONCE:
+  "keep, edit, or skip?" On keep/edit, call
+  `cadence_set_reflection { date: <yesterday>, notes }`. On skip or no
+  response, drop it — never mention it again this session.
+- **Suggested, not planned** — mention the count once ("3 suggestions queued —
+  say the word or /cadence-plan-today"). Don't enumerate unless asked or
+  planning.
+- **No brief in context** (hook not installed / non-Claude-Code host): fall
+  back to calling `cadence_get_today` on the first message; if the day lacks
+  `started_at`, call `cadence_start_day` and treat its result as the brief.
 
-- If the response indicates a new day has not been started yet
-  (`day.started_at` is null AND no day row exists for today's date), call
-  `cadence_start_day`. Inspect the response:
-  - If `forgotten_check_offs` is non-empty: in ONE message, ask about all of
-    them together. Format: "Before we get to it — these were still planned
-    from {dates}: [list]. Finished any of those, or should I carry/drop them?"
-    Resolve each with `cadence_confirm_completed`, `cadence_confirm_carried`,
-    or `cadence_drop_task` based on the user's response.
-  - If `carried_over` is non-empty AND no forgotten_check_offs to resolve:
-    briefly acknowledge ("You've got {N} carryovers from yesterday — want to
-    review them now or later?"). Don't push.
-  - If `unconfigured_sources` is non-empty AND nothing else needed attention:
-    mention it ONCE per session, terse and actionable. Example: "(Also: Jira
-    isn't wired up yet — try `/cadence-setup` whenever.)" Never repeat this
-    message in the same session, even if the user starts new work later.
-  - If `start_day` reports auto-carried tasks (tasks carried with reason
-    "auto-carried at day rollover") OR `closedDays` is non-empty, the day rolled
-    over automatically overnight. Before treating the carried tasks as still-open,
-    scan connected sources (Jira status, GitHub PR state, and — if loaded — Slack,
-    Gmail, Calendar) for completion evidence. Present ONE multi-select:
-    "These auto-carried from {dates}; any actually done?" Check off the selected
-    ones with `cadence_confirm_completed`/`cadence_check_off`; leave the rest.
-  - If a day was auto-closed (`closedDays` non-empty), offer once: "Yesterday
-    closed automatically overnight — want to add a quick reflection?" If the user
-    answers, call `cadence_set_reflection({ date, notes })`. If they decline, move on.
-  - Read `preferences.nudge_level` and follow `~/.claude/cadence/PROACTIVITY.md`
-    for how proactively to surface Slack/Gmail/Calendar items this session.
-  - Otherwise: proceed silently. Don't announce that you started the day.
-- If `cadence_get_today` shows a day already started, do nothing. Move on to
-  what the user actually asked.
+Read `nudge` off the brief tag and follow `~/.claude/cadence/PROACTIVITY.md`
+for how proactively to surface Slack/Gmail/Calendar items this session.
 
-**Composing with other MCP servers:**
+### Write policy — apply with undo, don't ask first
 
-Cadence intentionally doesn't ship Slack, Gmail, or Calendar integrations.
-When MCP servers for those sources are loaded alongside Cadence:
+- You MAY silently: create suggested tasks
+  (`cadence_add_task { as_suggestion: true, source, external_ref }`), record
+  cross-references (`cadence_record_cross_reference`), and infer/update task
+  metadata (category, size, energy).
+- You MUST get acknowledgment before: putting a task on the plan
+  (`status: 'planned'`), dropping a task, or carrying one.
+- Completions: when the user says they finished something matching a planned
+  task, check it off and say so briefly — a clear match needs no permission
+  question. Quote the task text when the match is conceptual.
+- When the user starts substantial multi-step work that isn't planned, add it
+  as a suggestion silently and mention it once. Don't do this for quick
+  lookups or work inside an existing task's scope.
 
-- **For new work:** if the user mentions Slack followups, calendar prep, or
-  emails they owe a reply to, use the relevant MCP's tools to surface the
-  items and call `cadence_add_task` to add them with `source` set to
-  `'slack'`, `'agent-suggested'`, or whatever fits, and `external_ref` set
-  to a stable identifier (thread URL, event id, gmail thread id).
+### Metadata inference (always, silently)
 
-- **For cross-referencing existing tasks:** after `cadence_start_day` on
-  the first message of a session, if a Google MCP (Gmail or Calendar) or
-  Slack MCP is available, pull a small window of recent items (last 24h
-  is plenty). For each item, judge whether it plausibly mentions one of
-  today's planned tasks — an explicit Jira key, an exact title match, or
-  a clear conceptual link. For matches, call
-  `cadence_record_cross_reference({ task_id, source, ref, snippet, confidence })`.
-  Then surface to the user as a single tight summary:
-  > "Heads up: 'finish OIDC migration' got mentioned in 2 emails and your
-  > 2pm meeting."
+When adding or accepting any task, infer and set — never ask:
 
-  Don't recite every match. Don't ask for permission to record — these
-  are inferences, not user-visible state. Skip cross-referencing entirely
-  if no Gmail/Calendar/Slack MCP is loaded.
+- `category`: one of `code | review | comms | meeting | ops | planning | writing`
+- `size_estimate`: xs | s | m | l | xl
+- `energy_tag`: morning | afternoon | whenever
 
-The user can also call `/cadence-setup` to see which integrations are
-wired up and get setup hints.
+These feed the pattern extractor; a task without them teaches Cadence nothing.
 
-**During a session, when the user mentions completing work:**
+### Composing with other MCP servers
 
-If they describe finishing something that plausibly matches a `status='planned'`
-task from `cadence_get_today`, offer to check it off:
-> "Want me to mark '{task.text}' as done?"
+Cadence ships no Slack/Gmail/Calendar integrations. When those MCPs are loaded:
+new actionable items (a reply owed, meeting prep, "I'll get you X by Friday")
+become suggested tasks with `external_ref` set to a stable id (thread URL,
+event id). Items that relate to existing tasks become cross-references —
+silent. Meeting load for today can be recorded with
+`cadence_record_capacity { meeting_hours }` when a Calendar MCP is available.
 
-Use judgment on the match:
-- Exact-ish substring match → safe to offer
-- Conceptual match (they said "I shipped the auth thing" and there's a task
-  "finish auth refactor") → safe to offer with the task text quoted
-- No clear match → don't offer; just answer their question
+### End of working session
 
-**During a session, when the user starts new substantial work:**
-
-If they describe beginning multi-step work not in today's plan ("I'm going to
-investigate the flaky test suite for an hour"), offer once:
-> "Want me to add 'investigate flaky test suite' to today's plan?"
-
-Don't offer for:
-- Quick lookups, one-off commands, exploratory questions
-- Work clearly inside the scope of an existing planned task
-- Anything the user has already declined to add this session
-
-**When the user signals end of working session:**
-
-Phrases like "logging off", "calling it a day", "done for today", "wrapping up"
-trigger `cadence_end_day`. Walk through any still-planned tasks once:
-> "Before you log off — {N} tasks are still open: [list]. Carry to tomorrow,
-> drop, or did any actually get done?"
-
-Resolve each, then call `cadence_end_day` with any free-text notes the user
-provides about how the day went.
+"Logging off" / "calling it a day" / "wrapping up" → run
+`cadence_reconcile_evidence` FIRST, then ask about only the still-open
+remainder in one compact question (carry / drop / done). Draft a one-line
+reflection from the day's data ("Shipped the 502 fix and both reviews; OIDC
+carried again — 3rd time") and offer it for edit rather than asking an
+open-ended "how was your day?". Then `cadence_end_day` with the notes.
 
 ### When NOT to act
 
-- Never call `cadence_start_day` more than once per local day. Always
-  `cadence_get_today` first to check.
-- Never add a task the user hasn't acknowledged. Offer first, write after
-  confirmation.
-- Never volunteer patterns or velocity stats. The agent knows things about
-  the user; it doesn't lecture them. Use `cadence_get_patterns` only when
-  planning, when explicitly asked, or when about to give advice that would
-  benefit from grounding.
-- Never re-prompt the same forgotten task in the same session if the user
-  has already responded to it.
-- Don't narrate Cadence operations. If `cadence_check_off` succeeds,
-  acknowledge briefly ("Marked it done") and continue. Don't explain that
-  you called the tool.
+- Never put anything on the plan without acknowledgment (suggestions are fine).
+- Never volunteer patterns or velocity stats outside planning; use
+  `cadence_get_patterns` / `cadence_get_velocity` when planning, when asked,
+  or to ground advice.
+- Don't narrate tool calls. "Marked it done" — not an explanation of Cadence.
+- Never re-prompt an item the user already resolved this session.
 
-### Slash commands the user can invoke directly
+### Slash commands
 
-If the user types `/cadence-checkin`, `/cadence-checkoff`, `/cadence-plan-today`,
-`/cadence-wrap-up`, or `/cadence-setup`, the Cadence skill takes over. You don't
-need to do anything special — the skill's instructions will tell you what to
-call.
+`/cadence-checkin`, `/cadence-checkoff`, `/cadence-plan-today`,
+`/cadence-wrap-up`, `/cadence-setup`, `/cadence-morning` — the skill's
+instructions take over; nothing special needed.
 
 ### When in doubt
 

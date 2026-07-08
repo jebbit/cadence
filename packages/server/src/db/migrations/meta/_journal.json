@@ -8,6 +8,13 @@
       "when": 1778806536741,
       "tag": "0000_greedy_the_renegades",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1783541748211,
+      "tag": "0001_chunky_wonder_man",
+      "breakpoints": true
     }
   ]
 }

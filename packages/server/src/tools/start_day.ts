@@ -6,7 +6,8 @@ import { config } from '../config.js';
 import { getDb } from '../db/client.js';
 import { days, forgottenSuppression, tasks } from '../db/schema.js';
 import { ensureDay, getDayByDate } from '../domain/days.js';
-import { parseCarryReasons, type Task } from '../domain/tasks.js';
+import { newId } from '../domain/ids.js';
+import { getTaskById, parseCarryReasons, type Task } from '../domain/tasks.js';
 import { daysAgo, hoursBetween, nowIso, todayInTz } from '../domain/time.js';
 import {
   handleGetGithubReviewRequests,
@@ -16,6 +17,8 @@ import { handleGetJiraAssigned, type JiraItem } from './get_jira_assigned.js';
 import { queryActivePatterns } from './get_patterns.js';
 import { type ApiPattern } from './_patterns.js';
 import { reconcileRollover } from '../domain/rollover.js';
+import { reconcileEvidence, type AutoCompletion, type EvidenceCheckers } from '../domain/evidence.js';
+import { defaultCheckers } from '../domain/evidence_sources.js';
 import { getNudgeLevel, type NudgeLevel } from '../user_config.js';
 
 const InputSchema = z.object({
@@ -38,11 +41,13 @@ export type StartDayResult = {
   carried_over: Task[];
   forgotten_check_offs: Task[];
   external_suggestions: ExternalSuggestion[];
+  suggested_tasks: Task[];
   /** Sources that were checked but aren't wired up — the agent surfaces these once per session. */
   unconfigured_sources: UnconfiguredSource[];
   user_patterns: ApiPattern[];
   yesterday_summary: string;
   preferences: { nudge_level: NudgeLevel };
+  auto_completed: AutoCompletion[];
 };
 
 function hasRecentCarryReason(carryReasonsRaw: string, today: string, withinDays: number): boolean {
@@ -105,7 +110,71 @@ async function gatherExternalSuggestions(): Promise<{
   return { suggestions, unconfigured };
 }
 
-export async function handleStartDay(ctx: ToolContext, input: Input): Promise<StartDayResult> {
+const CATEGORY_BY_SOURCE: Record<ExternalSuggestion['source'], string> = {
+  github: 'review',
+  jira: 'code',
+};
+
+/**
+ * Inserts/dedups external suggestions as `suggested`-status task rows, keyed
+ * by `external_ref`. A ref with a live (non-suggested, non-dropped) task is
+ * skipped; a stale `suggested` row from a prior day is re-pointed to today's
+ * day rather than duplicated.
+ */
+export function materializeSuggestions(
+  ctx: ToolContext,
+  dayId: string,
+  suggestions: ExternalSuggestion[],
+): Task[] {
+  const db = getDb();
+
+  return suggestions.flatMap((s) => {
+    const existing = db
+      .select()
+      .from(tasks)
+      .where(and(eq(tasks.userId, ctx.userId), eq(tasks.externalRef, s.external_ref)))
+      .all()
+      .filter((t) => t.status !== 'dropped');
+
+    const live = existing.find((t) => t.status !== 'suggested');
+
+    if (live) return [];
+
+    const stale = existing.find((t) => t.status === 'suggested');
+
+    if (stale) {
+      if (stale.dayId !== dayId) {
+        db.update(tasks).set({ dayId }).where(eq(tasks.id, stale.id)).run();
+      }
+
+      return [getTaskById(stale.id)!];
+    }
+
+    const id = newId();
+
+    db.insert(tasks)
+      .values({
+        id,
+        userId: ctx.userId,
+        dayId,
+        originDayId: dayId,
+        source: s.source,
+        externalRef: s.external_ref,
+        text: s.text,
+        status: 'suggested',
+        category: CATEGORY_BY_SOURCE[s.source],
+      })
+      .run();
+
+    return [getTaskById(id)!];
+  });
+}
+
+export async function handleStartDay(
+  ctx: ToolContext,
+  input: Input,
+  checkers: EvidenceCheckers = defaultCheckers(),
+): Promise<StartDayResult> {
   reconcileRollover(ctx);
 
   const today = input.date ?? todayInTz(ctx.tz);
@@ -118,6 +187,10 @@ export async function handleStartDay(ctx: ToolContext, input: Input): Promise<St
   if (day.startedAt === null) {
     db.update(days).set({ startedAt: nowIso() }).where(eq(days.id, day.id)).run();
   }
+
+  // Reconcile evidence BEFORE reading today's tasks, so any auto-completions
+  // are reflected in every downstream bucket (carried_over, etc).
+  const autoCompleted = await reconcileEvidence(ctx, day.id, checkers);
 
   // carried_over: tasks anchored to TODAY with carry_count>0 and a recent reason.
   const todaysTasks = db.select().from(tasks).where(eq(tasks.dayId, day.id)).all();
@@ -182,6 +255,7 @@ export async function handleStartDay(ctx: ToolContext, input: Input): Promise<St
   });
 
   const external = await gatherExternalSuggestions();
+  const suggestedTasks = materializeSuggestions(ctx, day.id, external.suggestions);
   const userPatterns = queryActivePatterns(ctx, { limit: 5 });
   const yesterdaySummary = buildYesterdaySummary(ctx, today);
 
@@ -190,10 +264,12 @@ export async function handleStartDay(ctx: ToolContext, input: Input): Promise<St
     carried_over: carriedOver,
     forgotten_check_offs: forgottenCheckOffs,
     external_suggestions: external.suggestions,
+    suggested_tasks: suggestedTasks,
     unconfigured_sources: external.unconfigured,
     user_patterns: userPatterns,
     yesterday_summary: yesterdaySummary,
     preferences: { nudge_level: getNudgeLevel() },
+    auto_completed: autoCompleted,
   };
 }
 
@@ -202,7 +278,7 @@ export const register = (server: McpServer, ctx: ToolContext): void => {
     'cadence_start_day',
     {
       description:
-        'Starts (or idempotently re-fetches) the day for the given date. Returns carried-over tasks, forgotten check-offs, external suggestions, top patterns, a yesterday summary, and an `unconfigured_sources` list naming any external integrations that need setup (the agent should mention these once per session).',
+        'Starts (or idempotently re-fetches) the day for the given date. Returns carried-over tasks, forgotten check-offs, external suggestions, top patterns, a yesterday summary, and an `unconfigured_sources` list naming any external integrations that need setup (the agent should mention these once per session). Auto-completes open tasks whose Jira issue / GitHub PR is already done (see auto_completed in the result — mention these to the user in one line, do not ask for confirmation).',
       inputSchema: InputSchema,
     },
     async (input) => wrap(await handleStartDay(ctx, input)),

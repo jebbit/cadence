@@ -13,6 +13,7 @@ import { checkGithubConfig } from '../tools/get_github_review_requests.js';
 import { getJiraConfig } from '../user_config.js';
 import { desktopConfigPath } from './desktop_config.js';
 import { formatReport, type Section, type SectionLine } from './doctor_format.js';
+import { claudeSettingsPath, hasBriefHook } from './install-hooks.js';
 
 function packageVersion(): string {
   // dist/cli/doctor.js → ../../package.json (package root)
@@ -96,8 +97,26 @@ function checkClaudeDesktopRegistration(): SectionLine {
   }
 }
 
+function checkSessionStartHook(): SectionLine {
+  const path = claudeSettingsPath();
+
+  if (!existsSync(path)) {
+    return { label: 'Session hook', value: 'not installed (run cadence-mcp install-skill)', ok: false };
+  }
+
+  try {
+    const parsed = JSON.parse(readFileSync(path, 'utf8')) as Parameters<typeof hasBriefHook>[0];
+
+    return hasBriefHook(parsed)
+      ? { label: 'Session hook', value: `brief hook installed (${path})`, ok: true }
+      : { label: 'Session hook', value: 'not installed (run cadence-mcp install-skill)', ok: false };
+  } catch {
+    return { label: 'Session hook', value: `unreadable JSON at ${path}`, ok: false };
+  }
+}
+
 function registrationSection(): Section {
-  const lines = [checkClaudeCodeRegistration(), checkClaudeDesktopRegistration()];
+  const lines = [checkClaudeCodeRegistration(), checkClaudeDesktopRegistration(), checkSessionStartHook()];
 
   // ok === undefined (e.g. unsupported-platform Desktop) is neither ok nor fail —
   // it doesn't count against the section but also doesn't make it healthy alone.

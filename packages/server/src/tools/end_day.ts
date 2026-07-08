@@ -42,7 +42,7 @@ export function closeDay(
   const incomplete = todays.filter((t) => t.status === 'planned' || t.status === 'in_progress');
 
   const existingPatterns = queryActivePatterns(ctx, {});
-  const newPatterns = extractPatterns({ userId: ctx.userId, dayId, existingPatterns });
+  const newPatterns = extractPatterns({ userId: ctx.userId, tz: ctx.tz, dayId, existingPatterns });
   const recorded = newPatterns.map((p) => recordPatternRow(ctx, p));
 
   return { completed, incomplete, new_patterns_recorded: recorded };

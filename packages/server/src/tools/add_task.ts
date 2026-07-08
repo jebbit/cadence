@@ -18,6 +18,7 @@ const InputSchema = z.object({
   size_estimate: z.enum(['xs', 's', 'm', 'l', 'xl']).optional(),
   category: z.string().optional(),
   energy_tag: z.enum(['morning', 'afternoon', 'whenever']).optional(),
+  as_suggestion: z.boolean().optional(),
 });
 
 type Input = z.infer<typeof InputSchema>;
@@ -40,6 +41,7 @@ export function handleAddTask(ctx: ToolContext, input: Input) {
       sizeEstimate: input.size_estimate ?? null,
       category: input.category ?? null,
       energyTag: input.energy_tag ?? null,
+      status: input.as_suggestion ? 'suggested' : 'planned',
     })
     .run();
 
@@ -54,7 +56,8 @@ export const register = (server: McpServer, ctx: ToolContext): void => {
   server.registerTool(
     'cadence_add_task',
     {
-      description: "Adds a new task to today's plan. Returns the created Task row.",
+      description:
+        "Adds a new task to today's plan. Pass as_suggestion=true to record it as a non-committal suggestion instead (accepted later via cadence_update_task status='planned'). ALWAYS infer and pass category (one of: code|review|comms|meeting|ops|planning|writing), size_estimate, and energy_tag from the task text and any external context — do not ask the user for them. Returns the created Task row.",
       inputSchema: InputSchema,
     },
     async (input) => wrap(handleAddTask(ctx, input)),

@@ -3,6 +3,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 
+import { claudeSettingsPath, ensureSessionStartHook } from './install-hooks.js';
+
 const BEGIN = '<!-- BEGIN cadence -->';
 const END = '<!-- END cadence -->';
 
@@ -90,6 +92,18 @@ export function installSkill(): void {
   const commandsDst = join(claudeHome, 'commands');
   removeLegacyCommands(commandsDst);
   copyCommands(join(root, 'commands'), commandsDst);
+
+  const hookResult = ensureSessionStartHook();
+
+  if (hookResult === 'added') {
+    console.log('Cadence: installed SessionStart brief hook into Claude Code settings');
+  } else if (hookResult === 'present') {
+    console.log('Cadence: SessionStart brief hook already installed');
+  } else {
+    console.warn(
+      `Cadence: could not parse ${claudeSettingsPath()} — add the SessionStart hook manually (see SETUP.md)`,
+    );
+  }
 
   console.log('Done. Restart Claude Code / Claude Desktop to pick up the change.');
 }

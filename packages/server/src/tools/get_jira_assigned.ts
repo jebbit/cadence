@@ -50,6 +50,7 @@ export async function handleGetJiraAssigned(): Promise<ExternalSourceResult<Jira
         Authorization: `Basic ${auth}`,
         Accept: 'application/json',
       },
+      signal: AbortSignal.timeout(2500),
     });
   } catch (err) {
     return unconfigured([`Jira request failed: ${(err as Error).message}`]);

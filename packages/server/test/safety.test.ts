@@ -32,6 +32,7 @@ describe('start_day idempotency (§3.8)', () => {
 
     expect(rows).toHaveLength(1);
     expect(rows[0]!.startedAt).not.toBeNull();
+    expect(a.auto_completed).toEqual([]);
   });
 });
 
