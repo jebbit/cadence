@@ -359,4 +359,15 @@ describe('update_task status transitions', () => {
     expect(reopened!.status).toBe('planned');
     expect(reopened!.doneAt).toBeNull();
   });
+
+  it('accepts a suggested task into the plan', async () => {
+    await handleStartDay(env, {});
+    const t = handleAddTask(env, { text: 'from jira', as_suggestion: true });
+
+    expect(t!.status).toBe('suggested');
+
+    const accepted = handleUpdateTask(env, { task_id: t!.id, status: 'planned' });
+
+    expect(accepted!.status).toBe('planned');
+  });
 });

@@ -1,4 +1,4 @@
-import { and, eq, gte } from 'drizzle-orm';
+import { and, eq, gte, ne } from 'drizzle-orm';
 import { getDb } from '../db/client.js';
 import { days, tasks } from '../db/schema.js';
 import { daysAgo, nowIso } from '../domain/time.js';
@@ -173,7 +173,7 @@ export function extractPatterns(input: ExtractInput): ExtractedPattern[] {
     .select({ task: tasks })
     .from(tasks)
     .innerJoin(days, eq(tasks.originDayId, days.id))
-    .where(and(eq(tasks.userId, input.userId), gte(days.date, since)))
+    .where(and(eq(tasks.userId, input.userId), gte(days.date, since), ne(tasks.status, 'suggested')))
     .all()
     .map((r) => r.task);
 

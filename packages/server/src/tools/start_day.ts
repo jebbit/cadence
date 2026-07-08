@@ -6,7 +6,8 @@ import { config } from '../config.js';
 import { getDb } from '../db/client.js';
 import { days, forgottenSuppression, tasks } from '../db/schema.js';
 import { ensureDay, getDayByDate } from '../domain/days.js';
-import { parseCarryReasons, type Task } from '../domain/tasks.js';
+import { newId } from '../domain/ids.js';
+import { getTaskById, parseCarryReasons, type Task } from '../domain/tasks.js';
 import { daysAgo, hoursBetween, nowIso, todayInTz } from '../domain/time.js';
 import {
   handleGetGithubReviewRequests,
@@ -38,6 +39,7 @@ export type StartDayResult = {
   carried_over: Task[];
   forgotten_check_offs: Task[];
   external_suggestions: ExternalSuggestion[];
+  suggested_tasks: Task[];
   /** Sources that were checked but aren't wired up — the agent surfaces these once per session. */
   unconfigured_sources: UnconfiguredSource[];
   user_patterns: ApiPattern[];
@@ -103,6 +105,66 @@ async function gatherExternalSuggestions(): Promise<{
   }
 
   return { suggestions, unconfigured };
+}
+
+const CATEGORY_BY_SOURCE: Record<ExternalSuggestion['source'], string> = {
+  github: 'review',
+  jira: 'code',
+};
+
+/**
+ * Inserts/dedups external suggestions as `suggested`-status task rows, keyed
+ * by `external_ref`. A ref with a live (non-suggested, non-dropped) task is
+ * skipped; a stale `suggested` row from a prior day is re-pointed to today's
+ * day rather than duplicated.
+ */
+export function materializeSuggestions(
+  ctx: ToolContext,
+  dayId: string,
+  suggestions: ExternalSuggestion[],
+): Task[] {
+  const db = getDb();
+
+  return suggestions.flatMap((s) => {
+    const existing = db
+      .select()
+      .from(tasks)
+      .where(and(eq(tasks.userId, ctx.userId), eq(tasks.externalRef, s.external_ref)))
+      .all()
+      .filter((t) => t.status !== 'dropped');
+
+    const live = existing.find((t) => t.status !== 'suggested');
+
+    if (live) return [];
+
+    const stale = existing.find((t) => t.status === 'suggested');
+
+    if (stale) {
+      if (stale.dayId !== dayId) {
+        db.update(tasks).set({ dayId }).where(eq(tasks.id, stale.id)).run();
+      }
+
+      return [getTaskById(stale.id)!];
+    }
+
+    const id = newId();
+
+    db.insert(tasks)
+      .values({
+        id,
+        userId: ctx.userId,
+        dayId,
+        originDayId: dayId,
+        source: s.source,
+        externalRef: s.external_ref,
+        text: s.text,
+        status: 'suggested',
+        category: CATEGORY_BY_SOURCE[s.source],
+      })
+      .run();
+
+    return [getTaskById(id)!];
+  });
 }
 
 export async function handleStartDay(ctx: ToolContext, input: Input): Promise<StartDayResult> {
@@ -182,6 +244,7 @@ export async function handleStartDay(ctx: ToolContext, input: Input): Promise<St
   });
 
   const external = await gatherExternalSuggestions();
+  const suggestedTasks = materializeSuggestions(ctx, day.id, external.suggestions);
   const userPatterns = queryActivePatterns(ctx, { limit: 5 });
   const yesterdaySummary = buildYesterdaySummary(ctx, today);
 
@@ -190,6 +253,7 @@ export async function handleStartDay(ctx: ToolContext, input: Input): Promise<St
     carried_over: carriedOver,
     forgotten_check_offs: forgottenCheckOffs,
     external_suggestions: external.suggestions,
+    suggested_tasks: suggestedTasks,
     unconfigured_sources: external.unconfigured,
     user_patterns: userPatterns,
     yesterday_summary: yesterdaySummary,
