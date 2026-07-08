@@ -1,0 +1,81 @@
+import { describe, expect, it, beforeEach } from 'vitest';
+import { eq } from 'drizzle-orm';
+
+import { makeTestEnv, type TestEnv } from './helpers.js';
+import { reconcileEvidence, type EvidenceChecker, type EvidenceFinding } from '../src/domain/evidence.js';
+import { handleStartDay } from '../src/tools/start_day.js';
+import { handleAddTask } from '../src/tools/add_task.js';
+import { taskSignals } from '../src/db/schema.js';
+import { ensureDay } from '../src/domain/days.js';
+import { todayInTz } from '../src/domain/time.js';
+
+let env: TestEnv;
+
+beforeEach(() => {
+  env = makeTestEnv('UTC');
+});
+
+const fixedChecker = (entries: Array<[string, EvidenceFinding]>): EvidenceChecker => {
+  return async () => new Map(entries);
+};
+
+describe('reconcileEvidence', () => {
+  it('auto-completes a jira task whose issue is done, with a provenance signal', async () => {
+    await handleStartDay(env, {});
+    const t = handleAddTask(env, { text: 'fix 502', source: 'jira', external_ref: 'VWAM-593' });
+    const day = ensureDay(env.userId, todayInTz(env.tz));
+
+    const completions = await reconcileEvidence(env, day.id, {
+      jira: fixedChecker([
+        ['VWAM-593', { ref: 'VWAM-593', done: true, summary: 'Jira VWAM-593 → Done' }],
+      ]),
+    });
+
+    expect(completions).toHaveLength(1);
+    expect(completions[0]!.task.status).toBe('done');
+    expect(completions[0]!.evidence_summary).toBe('Jira VWAM-593 → Done');
+
+    const signals = env.db
+      .select()
+      .from(taskSignals)
+      .where(eq(taskSignals.taskId, t!.id))
+      .all();
+    const completion = signals.find((s) => s.kind === 'completion');
+
+    expect(completion).toBeDefined();
+    expect(JSON.parse(completion!.value)).toMatchObject({
+      auto: true,
+      evidence_source: 'jira',
+      evidence_ref: 'VWAM-593',
+    });
+  });
+
+  it('leaves not-done tasks alone and skips sources without a checker', async () => {
+    await handleStartDay(env, {});
+    handleAddTask(env, { text: 'still open', source: 'jira', external_ref: 'VWAM-601' });
+    handleAddTask(env, { text: 'gh thing', source: 'github', external_ref: 'https://github.com/x/y/pull/1' });
+    const day = ensureDay(env.userId, todayInTz(env.tz));
+
+    const completions = await reconcileEvidence(env, day.id, {
+      jira: fixedChecker([
+        ['VWAM-601', { ref: 'VWAM-601', done: false, summary: 'Jira VWAM-601 → In Progress' }],
+      ]),
+    });
+
+    expect(completions).toHaveLength(0);
+  });
+
+  it('swallows a throwing checker', async () => {
+    await handleStartDay(env, {});
+    handleAddTask(env, { text: 'boom', source: 'jira', external_ref: 'VWAM-9' });
+    const day = ensureDay(env.userId, todayInTz(env.tz));
+
+    const completions = await reconcileEvidence(env, day.id, {
+      jira: async () => {
+        throw new Error('network down');
+      },
+    });
+
+    expect(completions).toHaveLength(0);
+  });
+});
