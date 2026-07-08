@@ -31,6 +31,7 @@ const base: BriefData = {
   needsAttention: [],
   nudgeLevel: 'medium',
   throughput: null,
+  meetingHours: null,
 };
 
 describe('formatBrief', () => {
@@ -69,5 +70,33 @@ describe('formatBrief', () => {
     });
 
     expect(out).toContain('Pace: 5 open vs your median 2 done/day');
+  });
+
+  it('shows meeting load when present', () => {
+    const out = formatBrief({
+      ...base,
+      tasks: [task({ text: 'follow up with Matt' })],
+      meetingHours: 3.5,
+    });
+
+    expect(out).toContain('Meetings today: 3.5h.');
+  });
+
+  it('omits meeting load when zero or null', () => {
+    const withZero = formatBrief({
+      ...base,
+      tasks: [task({ text: 'follow up with Matt' })],
+      meetingHours: 0,
+    });
+
+    expect(withZero).not.toContain('Meetings today');
+
+    const withNull = formatBrief({
+      ...base,
+      tasks: [task({ text: 'follow up with Matt' })],
+      meetingHours: null,
+    });
+
+    expect(withNull).not.toContain('Meetings today');
   });
 });

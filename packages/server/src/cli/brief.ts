@@ -25,6 +25,7 @@ export async function runBrief(): Promise<void> {
       needsAttention: [...result.forgotten_check_offs, ...result.carried_over],
       nudgeLevel: result.preferences.nudge_level,
       throughput: medianDailyThroughput(ctx),
+      meetingHours: day.meetingHours ?? null,
     };
 
     const out = formatBrief(data);

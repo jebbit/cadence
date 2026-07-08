@@ -15,6 +15,8 @@ export const days = sqliteTable('days', {
   startedAt: text('started_at'),
   endedAt: text('ended_at'),
   reflectionNotes: text('reflection_notes'),
+  meetingHours: real('meeting_hours'),
+  capacityNote: text('capacity_note'),
 });
 
 export const tasks = sqliteTable('tasks', {

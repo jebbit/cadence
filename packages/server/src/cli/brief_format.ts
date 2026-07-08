@@ -10,6 +10,7 @@ export type BriefData = {
   needsAttention: Task[];
   nudgeLevel: NudgeLevel;
   throughput: { median: number; activeDays: number } | null;
+  meetingHours: number | null;
 };
 
 const GLYPH: Record<string, string> = { planned: ' ', in_progress: '~', done: 'x' };
@@ -51,6 +52,10 @@ export function formatBrief(data: BriefData): string {
   if (data.suggested.length > 0) {
     lines.push(`Suggested, not planned (${data.suggested.length}):`);
     data.suggested.forEach((t) => lines.push(taskLine(t)));
+  }
+
+  if (data.meetingHours !== null && data.meetingHours > 0) {
+    lines.push(`Meetings today: ${data.meetingHours}h.`);
   }
 
   if (lines.length === 0) return '';
