@@ -3,7 +3,6 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { makeTestEnv, type TestEnv } from './helpers.js';
 import { handleStartDay, materializeSuggestions, type ExternalSuggestion } from '../src/tools/start_day.js';
 import { handleAddTask } from '../src/tools/add_task.js';
-import { handleCheckOff } from '../src/tools/check_off.js';
 import { handleUpdateTask } from '../src/tools/update_task.js';
 import { ensureDay } from '../src/domain/days.js';
 import { daysAgo, todayInTz } from '../src/domain/time.js';
