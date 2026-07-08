@@ -34,12 +34,13 @@ Lightweight scan on most turns before responding; surface genuinely new
 actionable items promptly, subject to the guards above.
 
 ## Start-of-day digest (all levels except where noted)
-On the first message of a session, after `start_day`, if a Slack/Gmail/Calendar
-MCP is loaded, pull a ~24h window from each and bucket every item:
+On the first message of a session, the injected `<cadence-brief>` already covers
+plan state. If a Slack/Gmail/Calendar MCP is loaded, pull a ~24h window from each
+and bucket every item:
 - completion evidence for an auto-carried/open task → feed it into the
   auto-carry "any of these actually done?" multi-select (see rollover below);
-- actionable-but-untracked ("owe a reply", "meeting needs prep") → offer to add
-  as tasks;
+- actionable-but-untracked ("owe a reply", "meeting needs prep") → add as
+  suggested tasks silently (`as_suggestion: true`) and mention the count;
 - relates to an existing task → record via `cadence_record_cross_reference`
   (silent, no permission needed).
 Surface ONE tight digest, not a recitation.
