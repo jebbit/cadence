@@ -10,17 +10,30 @@ type JiraStatusRow = {
   fields: { status: { name: string; statusCategory?: { key: string } } };
 };
 
+/**
+ * A valid Jira issue key (PROJECT-123). Guards against interpolating an
+ * arbitrary external_ref into the JQL `key in (...)` clause — a task's ref is
+ * usually a real key but can be set to any string via cadence_add_task.
+ */
+export function isJiraKey(ref: string): boolean {
+  return /^[A-Z][A-Z0-9]+-\d+$/.test(ref);
+}
+
 function jiraChecker(): EvidenceChecker | undefined {
   const { config } = getJiraConfig();
 
   if (!config) return undefined;
 
   return async (refs: string[]) => {
+    const keys = refs.filter((r) => isJiraKey(r));
+
+    if (keys.length === 0) return new Map();
+
     const auth = Buffer.from(`${config.email}:${config.token}`).toString('base64');
-    const jql = `key in (${refs.join(',')})`;
+    const jql = `key in (${keys.join(',')})`;
     const url =
       `${config.baseUrl}/rest/api/3/search/jql` +
-      `?jql=${encodeURIComponent(jql)}&fields=status&maxResults=${refs.length}`;
+      `?jql=${encodeURIComponent(jql)}&fields=status&maxResults=${keys.length}`;
 
     const response = await fetch(url, {
       headers: { Authorization: `Basic ${auth}`, Accept: 'application/json' },

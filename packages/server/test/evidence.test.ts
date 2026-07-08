@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 
 import { makeTestEnv, type TestEnv } from './helpers.js';
 import { reconcileEvidence, type EvidenceChecker, type EvidenceFinding } from '../src/domain/evidence.js';
-import { defaultCheckers } from '../src/domain/evidence_sources.js';
+import { defaultCheckers, isJiraKey } from '../src/domain/evidence_sources.js';
 import { handleStartDay } from '../src/tools/start_day.js';
 import { handleAddTask } from '../src/tools/add_task.js';
 import { taskSignals } from '../src/db/schema.js';
@@ -102,5 +102,21 @@ describe('start_day evidence wiring', () => {
     expect(first.auto_completed).toHaveLength(0);
     expect(result.auto_completed).toHaveLength(1);
     expect(result.auto_completed[0]!.task.text).toBe('merged already');
+  });
+});
+
+describe('isJiraKey', () => {
+  it('accepts well-formed issue keys', () => {
+    expect(isJiraKey('VWAM-593')).toBe(true);
+    expect(isJiraKey('AEO-1')).toBe(true);
+    expect(isJiraKey('ABC123-42')).toBe(true);
+  });
+
+  it('rejects anything that could smuggle JQL', () => {
+    expect(isJiraKey('VWAM-1) OR key in (VWAM-2')).toBe(false);
+    expect(isJiraKey('vwam-1')).toBe(false);
+    expect(isJiraKey('not a key')).toBe(false);
+    expect(isJiraKey('')).toBe(false);
+    expect(isJiraKey('-5')).toBe(false);
   });
 });
