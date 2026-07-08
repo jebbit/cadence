@@ -347,3 +347,16 @@ describe('set_nudge_level', () => {
     }
   });
 });
+
+describe('update_task status transitions', () => {
+  it('reopens a done task and clears done_at', async () => {
+    await handleStartDay(env, {});
+    const t = handleAddTask(env, { text: 'auto-completed wrongly' });
+    handleCheckOff(env, { task_id: t!.id });
+
+    const reopened = handleUpdateTask(env, { task_id: t!.id, status: 'planned' });
+
+    expect(reopened!.status).toBe('planned');
+    expect(reopened!.doneAt).toBeNull();
+  });
+});

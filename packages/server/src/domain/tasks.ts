@@ -5,7 +5,7 @@ import { recordSignal } from './signals.js';
 import type { ToolContext } from '../tools/registry.js';
 
 export type Task = typeof tasks.$inferSelect;
-export type TaskStatus = 'planned' | 'in_progress' | 'done' | 'dropped' | 'carried';
+export type TaskStatus = 'planned' | 'in_progress' | 'done' | 'dropped' | 'carried' | 'suggested';
 export type TaskSize = 'xs' | 's' | 'm' | 'l' | 'xl';
 
 export function getTaskById(id: string): Task | undefined {
