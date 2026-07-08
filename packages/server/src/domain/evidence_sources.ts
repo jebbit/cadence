@@ -53,6 +53,7 @@ function isGithubPrUrl(url: string): boolean {
     const parsed = new URL(url);
 
     return (
+      parsed.protocol === 'https:' &&
       (parsed.hostname === 'github.com' || parsed.hostname.endsWith('.github.com')) &&
       /\/pull\/\d+/.test(parsed.pathname)
     );
