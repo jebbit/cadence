@@ -27,6 +27,7 @@ import './get_progress.js';
 import './get_today.js';
 import './get_velocity.js';
 import './record_pattern.js';
+import './reconcile_evidence.js';
 import './search_tasks.js';
 import './start_day.js';
 import './update_task.js';

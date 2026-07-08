@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 
 import { makeTestEnv, type TestEnv } from './helpers.js';
 import { reconcileEvidence, type EvidenceChecker, type EvidenceFinding } from '../src/domain/evidence.js';
+import { defaultCheckers } from '../src/domain/evidence_sources.js';
 import { handleStartDay } from '../src/tools/start_day.js';
 import { handleAddTask } from '../src/tools/add_task.js';
 import { taskSignals } from '../src/db/schema.js';
@@ -77,5 +78,29 @@ describe('reconcileEvidence', () => {
     });
 
     expect(completions).toHaveLength(0);
+  });
+});
+
+describe('defaultCheckers', () => {
+  it('returns no checkers when nothing is configured (test env)', () => {
+    const checkers = defaultCheckers();
+
+    expect(checkers.jira).toBeUndefined();
+    expect(checkers.github).toBeUndefined();
+  });
+});
+
+describe('start_day evidence wiring', () => {
+  it('reports auto-completions and drops them from carried_over', async () => {
+    const first = await handleStartDay(env, {});
+    handleAddTask(env, { text: 'merged already', source: 'jira', external_ref: 'VWAM-7' });
+
+    const result = await handleStartDay(env, {}, {
+      jira: fixedChecker([['VWAM-7', { ref: 'VWAM-7', done: true, summary: 'Jira VWAM-7 → Done' }]]),
+    });
+
+    expect(first.auto_completed).toHaveLength(0);
+    expect(result.auto_completed).toHaveLength(1);
+    expect(result.auto_completed[0]!.task.text).toBe('merged already');
   });
 });
