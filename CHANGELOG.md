@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-07-08
+
+The event-driven release. Cadence no longer depends on the session model
+remembering it exists — a hook injects the day's state, and the server
+auto-completes tasks it can prove are done.
+
+### Added
+
+- **SessionStart brief**: `cadence-mcp brief` prints a compact `<cadence-brief>` plan block; `install-skill` installs a Claude Code SessionStart hook (`startup|clear|compact`) that injects it into every session. `doctor` verifies the hook.
+- **Evidence auto-completion**: open tasks with a Jira/GitHub `external_ref` are checked against their source (batched JQL / `gh pr view`, 2.5s timeboxes) at day start and via the new `cadence_reconcile_evidence` tool; done-at-the-source ⇒ checked off with a provenance signal.
+- **`suggested` task status**: external suggestions materialize as `suggested`-status rows (deduped by `external_ref`); agents may suggest silently. Accept onto the plan — or reopen a mistaken completion — via `cadence_update_task({ status })` (`as_suggestion` on `cadence_add_task` creates them).
+- **`daily:throughput` pattern**: median tasks-done-per-active-day, computed from data that arrives automatically; the brief warns when the plan outpaces it.
+- **Day capacity**: `cadence_record_capacity` + `days.meeting_hours`/`capacity_note`; meeting load shows in the brief.
+- **`/cadence-morning`**: headless-safe sweep (evidence, capacity from Calendar, Slack/Gmail commitments → suggestions, cross-refs) with a cron/launchd recipe in SETUP.md.
+
+### Changed
+
+- The CLAUDE.md snippet now reads the injected brief instead of orchestrating start-of-day: apply-with-undo replaces confirm-first (evidence-based completions are stated, not asked; suggestions are silent; only genuinely ambiguous items prompt, in one compact question). Agents always infer `category`/`size_estimate`/`energy_tag`.
+- `/cadence-wrap-up` reconciles evidence first and drafts the reflection for you; `/cadence-plan-today` sweeps suggestions and cites throughput.
+- `cadence_start_day` result gains `suggested_tasks` and `auto_completed`.
+
+### Migration
+
+- One migration (`0001`): adds nullable `meeting_hours` and `capacity_note` columns to `days`. Non-destructive.
+
 ## [0.6.0] — 2026-06-24
 
 ### Added
