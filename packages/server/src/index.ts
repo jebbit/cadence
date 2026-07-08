@@ -3,6 +3,7 @@ import { runServer } from './server.js';
 import { installSkill } from './cli/install-skill.js';
 import { installDesktop, uninstallDesktop } from './cli/install-desktop.js';
 import { runDoctor } from './cli/doctor.js';
+import { runBrief } from './cli/brief.js';
 
 const HELP = `cadence-mcp — Cadence personal daily planner
 
@@ -13,6 +14,7 @@ Usage:
   cadence-mcp install-desktop     Register the server in Claude Desktop's config.
   cadence-mcp uninstall-desktop   Remove the Claude Desktop registration.
   cadence-mcp doctor              Print a multi-section health/diagnostic report.
+  cadence-mcp brief               Print the session-start brief (used by the SessionStart hook).
   cadence-mcp help                Show this message.
 
 Environment:
@@ -32,6 +34,10 @@ async function dispatch(argv: string[]): Promise<void> {
     case undefined:
     case 'serve':
       await runServer();
+      return;
+
+    case 'brief':
+      await runBrief();
       return;
 
     case 'install-skill':
