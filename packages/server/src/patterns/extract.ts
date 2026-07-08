@@ -2,6 +2,7 @@ import { and, eq, gte, ne } from 'drizzle-orm';
 import { getDb } from '../db/client.js';
 import { days, tasks } from '../db/schema.js';
 import { daysAgo, nowIso } from '../domain/time.js';
+import { medianDailyThroughput } from '../domain/throughput.js';
 
 /**
  * Rule-based pattern extractor — runs at end_day(). Examines the last
@@ -19,6 +20,7 @@ import { daysAgo, nowIso } from '../domain/time.js';
 
 export interface ExtractInput {
   userId: string;
+  tz: string;
   dayId: string;
   existingPatterns: ApiPatternShape[];
 }
@@ -177,11 +179,25 @@ export function extractPatterns(input: ExtractInput): ExtractedPattern[] {
     .all()
     .map((r) => r.task);
 
-  if (recentTasks.length === 0) return [];
+  const throughput = medianDailyThroughput({ userId: input.userId, tz: input.tz });
+
+  const throughputPatterns: ExtractedPattern[] = throughput
+    ? [{
+        pattern_key: 'daily:throughput',
+        pattern_kind: 'velocity' as const,
+        observation: `You finish a median of ${throughput.median} task(s) on active days (last ${EXTRACT_WINDOW_DAYS} days).`,
+        confidence: Math.min(0.9, 0.5 + throughput.activeDays / 20),
+        sample_size: throughput.activeDays,
+        supersedes_id: findExistingId(input.existingPatterns, 'daily:throughput', 'velocity'),
+      }]
+    : [];
+
+  if (recentTasks.length === 0) return [...throughputPatterns];
 
   return [
     ...categoryPatterns(recentTasks, input.existingPatterns),
     ...sourceCarryPatterns(recentTasks, input.existingPatterns),
     ...estimateBiasPatterns(recentTasks, input.existingPatterns),
+    ...throughputPatterns,
   ];
 }

@@ -2,6 +2,7 @@ import { handleStartDay } from '../tools/start_day.js';
 import { ensureDay } from '../domain/days.js';
 import { tasksForDay } from '../domain/tasks.js';
 import { initRuntime } from '../runtime.js';
+import { medianDailyThroughput } from '../domain/throughput.js';
 import { formatBrief, type BriefData } from './brief_format.js';
 
 /**
@@ -23,6 +24,7 @@ export async function runBrief(): Promise<void> {
       autoCompleted: result.auto_completed,
       needsAttention: [...result.forgotten_check_offs, ...result.carried_over],
       nudgeLevel: result.preferences.nudge_level,
+      throughput: medianDailyThroughput(ctx),
     };
 
     const out = formatBrief(data);

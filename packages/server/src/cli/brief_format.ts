@@ -9,6 +9,7 @@ export type BriefData = {
   autoCompleted: AutoCompletion[];
   needsAttention: Task[];
   nudgeLevel: NudgeLevel;
+  throughput: { median: number; activeDays: number } | null;
 };
 
 const GLYPH: Record<string, string> = { planned: ' ', in_progress: '~', done: 'x' };
@@ -21,6 +22,14 @@ function taskLine(t: Task): string {
 
 export function formatBrief(data: BriefData): string {
   const lines: string[] = [];
+
+  const open = data.tasks.filter((t) => t.status === 'planned' || t.status === 'in_progress');
+
+  if (data.throughput && open.length > Math.round(data.throughput.median)) {
+    lines.push(
+      `Pace: ${open.length} open vs your median ${data.throughput.median} done/day — consider trimming or resequencing.`,
+    );
+  }
 
   if (data.tasks.length > 0) {
     lines.push(`Plan (${data.tasks.length}):`);

@@ -30,6 +30,7 @@ const base: BriefData = {
   autoCompleted: [],
   needsAttention: [],
   nudgeLevel: 'medium',
+  throughput: null,
 };
 
 describe('formatBrief', () => {
@@ -56,5 +57,17 @@ describe('formatBrief', () => {
     expect(out).toContain('Needs a decision (1):');
     expect(out).toContain('Suggested, not planned (1):');
     expect(out).toContain('</cadence-brief>');
+  });
+
+  it('warns when open tasks outpace the median daily throughput', () => {
+    const open = Array.from({ length: 5 }, (_, i) => task({ id: `t${i}`, text: `task ${i}` }));
+
+    const out = formatBrief({
+      ...base,
+      tasks: open,
+      throughput: { median: 2, activeDays: 10 },
+    });
+
+    expect(out).toContain('Pace: 5 open vs your median 2 done/day');
   });
 });
