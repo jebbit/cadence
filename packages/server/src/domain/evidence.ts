@@ -49,7 +49,7 @@ function autoCheckOff(taskId: string, source: 'jira' | 'github', finding: Eviden
  * opportunistic, never blocking.
  */
 export async function reconcileEvidence(
-  ctx: ToolContext,
+  _ctx: ToolContext,
   dayId: string,
   checkers: EvidenceCheckers,
 ): Promise<AutoCompletion[]> {
